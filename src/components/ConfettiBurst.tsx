@@ -1,104 +1,91 @@
 import React from "react";
 import { interpolate } from "remotion";
-import { PALETTE, VIDEO_HEIGHT, VIDEO_WIDTH } from "../theme/palette";
+import { VIDEO_HEIGHT, VIDEO_WIDTH } from "../theme/palette";
+import { stepFrame } from "../utils/stopMotion";
 
 interface ConfettiBurstProps {
   frame: number;
   startFrame: number;
 }
 
-const TinyHeart: React.FC<{ x: number; y: number; s: number; color: string; rot: number }> = ({
-  x,
-  y,
-  s,
-  color,
-  rot,
-}) => (
-  <path
-    d="M 0 6 C -8 0, -10 -8, -4 -10 C -1 -11, 0 -8, 0 -6 C 0 -8, 1 -11, 4 -10 C 10 -8, 8 0, 0 6 Z"
-    fill={color}
-    stroke={PALETTE.ink}
-    strokeWidth={1.2}
-    transform={`translate(${x}, ${y}) rotate(${rot}) scale(${s})`}
-  />
-);
+const CLAY_GRADS = [
+  "clayRed",
+  "clayOrange",
+  "clayYellow",
+  "clayGreen",
+  "clayBlue",
+  "clayIndigo",
+  "clayViolet",
+  "clayCream",
+];
 
 /**
- * Cozy floating dots, open ink-ring bubbles, tiny warm coral hearts, and white specks
- * inspired directly by 1000038790.jpg and 1000038791.jpg.
+ * Popping sculpted 3D clay beads, stars, and flattened Play-Doh dots
+ * animated on stepped stop-motion frames with soft cast drop shadows.
  */
 export const ConfettiBurst: React.FC<ConfettiBurstProps> = ({ frame, startFrame }) => {
-  if (frame < startFrame) return null;
-  const elapsed = frame - startFrame;
-  const opacity = interpolate(elapsed, [0, 14, 100, 130], [0, 1, 0.9, 0], {
+  const sf = stepFrame(frame, 3);
+  if (sf < startFrame) return null;
+  const elapsed = sf - startFrame;
+  const opacity = interpolate(elapsed, [0, 12, 95, 125], [0, 1, 0.92, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
   if (opacity <= 0.01) return null;
-
-  const dotColors = [PALETTE.cream, PALETTE.blush, PALETTE.yellowLight, PALETTE.red, PALETTE.orangeLight];
 
   return (
     <svg
       width={VIDEO_WIDTH}
       height={VIDEO_HEIGHT}
       viewBox={`0 0 ${VIDEO_WIDTH} ${VIDEO_HEIGHT}`}
-      style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none", opacity }}
+      style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none", opacity, zIndex: 25 }}
     >
-      {Array.from({ length: 46 }).map((_, i) => {
-        const x0 = 110 + ((i * 47) % 1700);
-        const speedY = 1.6 + (i % 4) * 0.55;
-        const swayX = Math.sin(elapsed * 0.06 + i * 0.9) * 26;
-        const y = -30 + ((elapsed * speedY + i * 32) % 1080);
-        const kind = i % 4;
-        const cx = x0 + swayX;
+      <g filter="url(#clayShadowSoft)">
+        {Array.from({ length: 44 }).map((_, i) => {
+          const x0 = 120 + ((i * 45) % 1680);
+          const speedY = 2.6 + (i % 5) * 0.9;
+          const swayX = Math.sin(elapsed * 0.09 + i * 0.8) * 28;
+          const y = -40 + ((elapsed * speedY + i * 30) % 1080);
+          const cx = x0 + swayX;
+          const grad = CLAY_GRADS[i % CLAY_GRADS.length];
+          const rot = i * 37 + elapsed * 4;
+          const kind = i % 3;
 
-        if (kind === 0) {
-          // Tiny warm coral heart
+          if (kind === 0) {
+            // Sculpted 3D clay sphere bead
+            const r = 10 + (i % 4) * 2.5;
+            return (
+              <g key={i} transform={`translate(${cx}, ${y})`}>
+                <circle cx={0} cy={0} r={r} fill={`url(#${grad})`} />
+                <ellipse cx={-r * 0.3} cy={-r * 0.3} rx={r * 0.32} ry={r * 0.18} fill="#FFFFFF" opacity={0.55} transform="rotate(-24)" />
+              </g>
+            );
+          }
+          if (kind === 1) {
+            // Chubby sculpted clay star
+            return (
+              <path
+                key={i}
+                d="M 0 -14 L 4.5 -4.5 L 14 -4 L 6.5 3 L 9 13 L 0 7.5 L -9 13 L -6.5 3 L -14 -4 L -4.5 -4.5 Z"
+                fill={`url(#${grad})`}
+                transform={`translate(${cx}, ${y}) rotate(${rot}) scale(${0.9 + (i % 3) * 0.15})`}
+              />
+            );
+          }
+          // Flattened oval Play-Doh dot
           return (
-            <TinyHeart
-              key={i}
-              x={cx}
-              y={y}
-              s={1.15 + (i % 3) * 0.25}
-              color={i % 8 === 0 ? PALETTE.red : PALETTE.blush}
-              rot={Math.sin(elapsed * 0.07 + i) * 18}
-            />
-          );
-        }
-        if (kind === 1) {
-          // Open ring bubble like 1000038790.jpg
-          return (
-            <circle
+            <ellipse
               key={i}
               cx={cx}
               cy={y}
-              r={7 + (i % 3) * 2.5}
-              fill="none"
-              stroke={PALETTE.ink}
-              strokeWidth={2}
-              opacity={0.55}
+              rx={13}
+              ry={9}
+              fill={`url(#${grad})`}
+              transform={`rotate(${rot} ${cx} ${y})`}
             />
           );
-        }
-        if (kind === 2) {
-          // Delicate white/cream speck
-          return <circle key={i} cx={cx} cy={y} r={3.5 + (i % 2) * 1.8} fill={PALETTE.creamSoft} opacity={0.9} />;
-        }
-        // Soft colored storybook dot
-        return (
-          <circle
-            key={i}
-            cx={cx}
-            cy={y}
-            r={5.5 + (i % 3) * 1.6}
-            fill={dotColors[i % dotColors.length]}
-            stroke={PALETTE.ink}
-            strokeWidth={1.3}
-            opacity={0.82}
-          />
-        );
-      })}
+        })}
+      </g>
     </svg>
   );
 };

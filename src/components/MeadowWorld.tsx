@@ -1,6 +1,7 @@
 import React from "react";
-import { interpolate } from "remotion";
 import { PALETTE, VIDEO_HEIGHT, VIDEO_WIDTH } from "../theme/palette";
+import { clayBoil, stepFrame } from "../utils/stopMotion";
+import { ClayDefs } from "./ClayFilters";
 
 interface MeadowWorldProps {
   globalFrame: number;
@@ -20,16 +21,20 @@ interface MeadowWorldProps {
   rainbowShimmer?: number;
 }
 
-const INK = PALETTE.ink;
-const CLOUD_INK = PALETTE.cloudInk;
-
-const RainbowBand: React.FC<{
+/**
+ * Extruded Play-Doh rope rainbow band: thick rounded 3D clay tube with
+ * cast drop shadow onto the backdrop wall, deep underside shade, rich Plasticine
+ * midtone, and bright glossy top-left specular streak. Zero black outlines!
+ */
+const ClayRainbowRope: React.FC<{
   radius: number;
-  color: string;
+  baseColor: string;
+  darkColor: string;
+  highlightColor: string;
   progress: number;
   strokeWidth: number;
   shimmer: number;
-}> = ({ radius, color, progress, strokeWidth, shimmer }) => {
+}> = ({ radius, baseColor, darkColor, highlightColor, progress, strokeWidth, shimmer }) => {
   const clamped = Math.max(0, Math.min(1, progress));
   if (clamped <= 0.001) return null;
   const cx = 960;
@@ -40,193 +45,168 @@ const RainbowBand: React.FC<{
 
   return (
     <g>
-      {shimmer > 0.15 && (
-        <path
-          d={d}
-          fill="none"
-          stroke={color}
-          strokeWidth={strokeWidth + 10 * shimmer}
-          strokeLinecap="round"
-          strokeDasharray={halfCircumference}
-          strokeDashoffset={dashOffset}
-          opacity={0.14 * shimmer}
-        />
-      )}
+      {/* Cast shadow on the studio cyclorama backdrop behind the clay arch */}
       <path
         d={d}
         fill="none"
-        stroke={INK}
-        strokeWidth={strokeWidth + 3.5}
+        stroke="#1C2C3B"
+        strokeWidth={strokeWidth + 4}
         strokeLinecap="round"
         strokeDasharray={halfCircumference}
         strokeDashoffset={dashOffset}
-        opacity={0.55}
+        opacity={0.2}
+        transform="translate(8, 12)"
       />
+      {/* Deep underside clay shade */}
       <path
         d={d}
         fill="none"
-        stroke={color}
+        stroke={darkColor}
         strokeWidth={strokeWidth}
         strokeLinecap="round"
         strokeDasharray={halfCircumference}
         strokeDashoffset={dashOffset}
-        opacity={0.94}
+        transform="translate(0, 4)"
       />
+      {/* Rich Plasticine midtone */}
       <path
         d={d}
         fill="none"
-        stroke={PALETTE.cream}
-        strokeWidth={4}
+        stroke={baseColor}
+        strokeWidth={strokeWidth - 4}
         strokeLinecap="round"
         strokeDasharray={halfCircumference}
         strokeDashoffset={dashOffset}
-        opacity={0.32}
-        transform={`translate(0, -${strokeWidth * 0.24})`}
+      />
+      {/* Bright glossy top-left polymer sheen streak */}
+      <path
+        d={d}
+        fill="none"
+        stroke={highlightColor}
+        strokeWidth={strokeWidth * 0.28}
+        strokeLinecap="round"
+        strokeDasharray={halfCircumference}
+        strokeDashoffset={dashOffset}
+        opacity={0.68 + shimmer * 0.25}
+        transform={`translate(-2, -${strokeWidth * 0.22})`}
       />
     </g>
   );
 };
 
-/** Towering pillowy warm cream cloud inspired directly by 1000038789.jpg */
-const PillowyCloudCluster: React.FC<{ x: number; y: number; scale?: number }> = ({
+/** Sculpted clay puffball cloud built from overlapping 3D shaded spheres */
+const ClayCloud: React.FC<{ x: number; y: number; scale: number; sf: number; seed: number }> = ({
+  x,
+  y,
+  scale,
+  sf,
+  seed,
+}) => {
+  const b = clayBoil(sf, seed, 3, 0.9);
+  return (
+    <g
+      transform={`translate(${x + b.dx}, ${y + b.dy}) rotate(${b.rot}) scale(${scale * b.sx}, ${scale * b.sy})`}
+      filter="url(#clayShadowSoft)"
+    >
+      <circle cx={-56} cy={20} r={42} fill="url(#cloudClay)" />
+      <circle cx={62} cy={22} r={40} fill="url(#cloudClay)" />
+      <circle cx={-18} cy={-8} r={54} fill="url(#cloudClay)" />
+      <circle cx={34} cy={-4} r={48} fill="url(#cloudClay)" />
+      <ellipse cx={6} cy={30} rx={86} ry={34} fill="url(#cloudClay)" />
+      {/* Tiny glossy specular highlight blobs */}
+      <ellipse cx={-34} cy={-30} rx={16} ry={8} fill="#FFFFFF" opacity={0.65} transform="rotate(-18 -34 -30)" />
+      <ellipse cx={22} cy={-26} rx={13} ry={7} fill="#FFFFFF" opacity={0.55} transform="rotate(-12 22 -26)" />
+    </g>
+  );
+};
+
+/** Chubby sculpted clay tree on miniature hill */
+const ClayTree: React.FC<{ x: number; y: number; scale?: number; sf: number; seed: number }> = ({
   x,
   y,
   scale = 1,
-}) => (
-  <g transform={`translate(${x}, ${y}) scale(${scale})`}>
-    <path
-      d="M -260 220 C -265 160, -210 120, -155 130 C -175 65, -110 15, -45 35 C -35 -45, 55 -75, 115 -20 C 165 -55, 240 -15, 235 55 C 295 55, 335 105, 315 160 C 355 170, 385 205, 380 230 Z"
-      fill={PALETTE.cream}
-      stroke={CLOUD_INK}
-      strokeWidth={2.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    {/* Soft interior hand-drawn puff contour lines */}
-    <path d="M -145 128 C -115 95, -62 95, -35 125" fill="none" stroke={CLOUD_INK} strokeWidth={2.2} strokeLinecap="round" opacity={0.7} />
-    <path d="M -10 42 C 25 22, 68 32, 82 64" fill="none" stroke={CLOUD_INK} strokeWidth={2.1} strokeLinecap="round" opacity={0.65} />
-    <path d="M 118 85 C 155 62, 200 72, 218 106" fill="none" stroke={CLOUD_INK} strokeWidth={2} strokeLinecap="round" opacity={0.65} />
-    <path d="M -215 172 C -190 155, -155 160, -140 180" fill="none" stroke={CLOUD_INK} strokeWidth={2} strokeLinecap="round" opacity={0.55} />
-  </g>
-);
+  sf,
+  seed,
+}) => {
+  const b = clayBoil(sf, seed, 3, 0.6);
+  return (
+    <g transform={`translate(${x}, ${y}) rotate(${b.rot * 0.7}) scale(${scale})`} filter="url(#clayShadowSoft)">
+      <ellipse cx={0} cy={24} rx={26} ry={8} fill="rgba(26, 48, 22, 0.34)" />
+      <rect x={-12} y={-28} width={24} height={54} rx={12} fill="url(#clayBark)" />
+      <circle cx={-22} cy={-42} r={28} fill="url(#clayGreenDark)" />
+      <circle cx={24} cy={-40} r={26} fill="url(#clayGreenDark)" />
+      <circle cx={0} cy={-62} r={38} fill="url(#clayGreen)" />
+      <ellipse cx={-14} cy={-78} rx={12} ry={6} fill="#FFFFFF" opacity={0.34} transform="rotate(-24 -14 -78)" />
+    </g>
+  );
+};
 
-/** Tiny drifting cloud-puff bubble outlines like 1000038789.jpg */
-const DriftingPuff: React.FC<{ x: number; y: number; r: number }> = ({ x, y, r }) => (
-  <g transform={`translate(${x}, ${y})`}>
-    <ellipse cx={0} cy={0} rx={r} ry={r * 0.85} fill={PALETTE.cream} stroke={INK} strokeWidth={2} />
-    <circle cx={r * 0.45} cy={-r * 0.35} r={r * 0.42} fill={PALETTE.cream} stroke={INK} strokeWidth={1.6} />
-    <ellipse cx={0} cy={0} rx={r * 0.85} ry={r * 0.72} fill={PALETTE.cream} />
-  </g>
-);
-
-/** Delicate botanical sage-green leaf cluster inspired by 1000038791.jpg */
-const BotanicalLeafCluster: React.FC<{ x: number; y: number; scale?: number; flip?: number }> = ({
+/** Sculpted Play-Doh toadstool mushroom */
+const ClayMushroom: React.FC<{ x: number; y: number; scale?: number; capGrad: string }> = ({
   x,
   y,
   scale = 1,
-  flip = 1,
+  capGrad,
 }) => (
-  <g transform={`translate(${x}, ${y}) scale(${scale * flip}, ${scale})`}>
-    {/* Stem */}
-    <path d="M 0 30 Q 4 -10 18 -46" stroke={INK} strokeWidth={2.4} fill="none" strokeLinecap="round" />
-    {/* Left large leaf */}
-    <path d="M 2 2 C -34 -8, -56 -36, -42 -68 C -10 -64, 10 -34, 2 2 Z" fill={PALETTE.sage} stroke={INK} strokeWidth={2.2} strokeLinejoin="round" />
-    <path d="M 0 -2 Q -22 -34 -36 -58" stroke={INK} strokeWidth={1.6} fill="none" opacity={0.65} />
-    {/* Right leaf */}
-    <path d="M 10 -12 C 42 -24, 62 -48, 52 -78 C 22 -72, 4 -46, 10 -12 Z" fill={PALETTE.sageLight} stroke={INK} strokeWidth={2.2} strokeLinejoin="round" />
-    <path d="M 12 -14 Q 30 -44 46 -68" stroke={INK} strokeWidth={1.6} fill="none" opacity={0.65} />
-    {/* Top sprout leaf */}
-    <path d="M 16 -42 C -2 -68, 4 -98, 28 -108 C 44 -86, 36 -58, 16 -42 Z" fill={PALETTE.sage} stroke={INK} strokeWidth={2.2} strokeLinejoin="round" />
-    <path d="M 17 -44 Q 21 -74 26 -98" stroke={INK} strokeWidth={1.6} fill="none" opacity={0.6} />
-    {/* Delicate white speckle dots on leaf like 1000038791.jpg */}
-    <circle cx={-18} cy={-38} r={2.2} fill={PALETTE.cream} opacity={0.85} />
-    <circle cx={34} cy={-48} r={2} fill={PALETTE.cream} opacity={0.8} />
+  <g transform={`translate(${x}, ${y}) scale(${scale})`} filter="url(#clayShadowSoft)">
+    <ellipse cx={0} cy={12} rx={26} ry={8} fill="rgba(28, 42, 18, 0.32)" />
+    <path d="M -12 -22 L 12 -22 Q 16 10 12 12 L -12 12 Q -16 10 -12 -22 Z" fill="url(#clayCream)" />
+    <path d="M -34 -18 C -36 -54, 36 -54, 34 -18 C 32 -8, -32 -8, -34 -18 Z" fill={`url(#${capGrad})`} />
+    <circle cx={-12} cy={-32} r={6} fill="url(#clayCream)" />
+    <circle cx={10} cy={-36} r={7} fill="url(#clayCream)" />
+    <circle cx={18} cy={-22} r={4.5} fill="url(#clayCream)" />
+    <ellipse cx={-16} cy={-40} rx={10} ry={4.5} fill="#FFFFFF" opacity={0.36} transform="rotate(-22 -16 -40)" />
   </g>
 );
 
-const Daisy: React.FC<{ x: number; y: number; swayDeg: number; scale?: number; petalColor?: string }> = ({
+/** Chunky flattened clay daisy */
+const ClayDaisy: React.FC<{ x: number; y: number; swayDeg: number; scale?: number }> = ({
   x,
   y,
   swayDeg,
   scale = 1,
-  petalColor = PALETTE.cream,
 }) => (
-  <g transform={`translate(${x}, ${y}) rotate(${swayDeg}) scale(${scale})`}>
-    <path d="M 0 0 Q -2 -18 0 -32" stroke={INK} strokeWidth={2.2} fill="none" strokeLinecap="round" />
-    <path d="M 0 -14 Q -10 -18 -14 -24" stroke={INK} strokeWidth={2} fill="none" strokeLinecap="round" />
+  <g transform={`translate(${x}, ${y}) rotate(${swayDeg}) scale(${scale})`} filter="url(#clayShadowSoft)">
+    <path d="M 0 0 Q -2 -18 0 -32" stroke="#2A8738" strokeWidth={7} fill="none" strokeLinecap="round" />
     <g transform="translate(0, -34)">
       {[0, 72, 144, 216, 288].map((a) => (
         <ellipse
           key={a}
           cx={0}
-          cy={-9.5}
-          rx={5}
-          ry={7.5}
-          fill={petalColor}
-          stroke={INK}
-          strokeWidth={1.8}
+          cy={-11}
+          rx={7.5}
+          ry={9.5}
+          fill="url(#clayCream)"
           transform={`rotate(${a})`}
         />
       ))}
-      <circle cx={0} cy={0} r={5.2} fill={PALETTE.sunCore} stroke={INK} strokeWidth={1.6} />
+      <circle cx={0} cy={0} r={8.5} fill="url(#clayYellow)" />
     </g>
   </g>
 );
 
-const GrassTuft: React.FC<{ x: number; y: number; s?: number }> = ({ x, y, s = 1 }) => (
-  <g transform={`translate(${x}, ${y}) scale(${s})`} stroke={INK} strokeWidth={2} fill="none" strokeLinecap="round">
-    <path d="M 0 0 Q -4 -14 -9 -20" />
-    <path d="M 0 0 Q 2 -16 4 -24" />
-    <path d="M 0 0 Q 8 -12 13 -16" />
-  </g>
-);
-
-const HandDrawnSparkle: React.FC<{
-  x: number;
-  y: number;
-  size: number;
-  color: string;
+/** Stepping clay beads along path for continuity handoff */
+const ClayBeadTrail: React.FC<{
   opacity: number;
-}> = ({ x, y, size, color, opacity }) => {
-  if (opacity <= 0.02) return null;
-  return (
-    <g transform={`translate(${x}, ${y})`} opacity={opacity}>
-      <circle cx={0} cy={0} r={size * 0.45} fill={color} stroke={INK} strokeWidth={1.6} />
-    </g>
-  );
-};
-
-const SparkleTrail: React.FC<{
-  opacity: number;
-  globalFrame: number;
-  color: string;
+  sf: number;
+  gradId: string;
   startX: number;
   phaseOffset: number;
-}> = ({ opacity, globalFrame, color, startX, phaseOffset }) => {
+}> = ({ opacity, sf, gradId, startX, phaseOffset }) => {
   if (opacity <= 0.01) return null;
   const count = 6;
   const stepX = (1835 - startX) / (count - 1);
 
   return (
-    <g opacity={opacity}>
-      <path
-        d={`M ${startX} 752 Q ${(startX + 1920) * 0.5} 724 1920 690`}
-        fill="none"
-        stroke={color}
-        strokeWidth={18}
-        strokeLinecap="round"
-        strokeDasharray="10 18"
-        opacity={0.55}
-      />
+    <g opacity={opacity} filter="url(#clayShadowSoft)">
       {Array.from({ length: count }).map((_, i) => {
         const px = startX + i * stepX;
-        const py = 744 - i * 10;
-        const floatY = Math.sin(globalFrame * 0.14 + i * 1.15 + phaseOffset) * 10;
-        const r = 10 + (i % 2) * 4;
+        const py = 746 - i * 10 + Math.sin(sf * 0.25 + i * 1.1 + phaseOffset) * 14;
+        const r = 13 + (i % 2) * 5;
         return (
-          <g key={i} transform={`translate(${px}, ${py + floatY})`}>
-            <circle cx={0} cy={0} r={r} fill={PALETTE.cream} stroke={INK} strokeWidth={2} />
-            <circle cx={0} cy={0} r={r * 0.52} fill={color} />
+          <g key={i} transform={`translate(${px}, ${py})`}>
+            <circle cx={0} cy={0} r={r} fill={`url(#${gradId})`} />
+            <ellipse cx={-r * 0.3} cy={-r * 0.3} rx={r * 0.32} ry={r * 0.18} fill="#FFFFFF" opacity={0.62} transform="rotate(-25)" />
           </g>
         );
       })}
@@ -251,13 +231,21 @@ export const MeadowWorld: React.FC<MeadowWorldProps> = ({
   violetTrailOpacity = 0,
   rainbowShimmer = 0,
 }) => {
-  const sunRotate = (globalFrame * 0.18) % 360;
-  const sunPulse = 1 + Math.sin(globalFrame * 0.06) * 0.025;
+  // Authentic stepped stop-motion frame ("on 3s" ≈ 10 fps!)
+  const sf = stepFrame(globalFrame, 3);
+  const boilBucket = Math.floor(sf / 3);
 
-  const cloudDriftA = Math.sin(globalFrame * 0.008) * 32;
-  const cloudDriftB = Math.cos(globalFrame * 0.007) * 28;
-  const swayA = Math.sin(globalFrame * 0.06) * 4;
-  const swayB = Math.sin(globalFrame * 0.05 + 1.4) * 5;
+  // Stop-motion ticking sun rotation (snaps ~6 deg every few frames)
+  const sunRotate = (Math.floor(sf / 6) * 5.5) % 360;
+  const sunBoil = clayBoil(sf, 99, 3, 0.7);
+
+  // Stepped drifting clay clouds
+  const cloud1X = ((sf * 0.45 + 310) % 2300) - 190;
+  const cloud2X = ((sf * 0.3 + 980) % 2300) - 190;
+  const cloud3X = ((sf * 0.38 + 1620) % 2300) - 190;
+
+  const swayA = Math.sin(sf * 0.08) * 5.5;
+  const swayB = Math.sin(sf * 0.07 + 1.4) * 6;
 
   return (
     <svg
@@ -266,184 +254,119 @@ export const MeadowWorld: React.FC<MeadowWorldProps> = ({
       viewBox={`0 0 ${VIDEO_WIDTH} ${VIDEO_HEIGHT}`}
       style={{ position: "absolute", top: 0, left: 0 }}
     >
-      <defs>
-        <linearGradient id="cozySkyGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={PALETTE.skyTop} />
-          <stop offset="58%" stopColor={PALETTE.skyMid} />
-          <stop offset="100%" stopColor={PALETTE.skyBottom} />
-        </linearGradient>
-        <linearGradient id="cozyMeadowGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={PALETTE.hillHighlight} />
-          <stop offset="100%" stopColor={PALETTE.hillNear} />
-        </linearGradient>
-      </defs>
+      <ClayDefs boilSeed={boilBucket} />
 
-      {/* Dusty powder-blue vintage sky */}
-      <rect width={VIDEO_WIDTH} height={VIDEO_HEIGHT} fill="url(#cozySkyGrad)" />
+      {/* Warm lit studio cyclorama sky backdrop */}
+      <rect width={VIDEO_WIDTH} height={VIDEO_HEIGHT} fill="url(#studioSkyGrad)" />
 
-      {/* Towering pillowy warm cream clouds (1000038789.jpg aesthetic) */}
-      <PillowyCloudCluster x={310 + cloudDriftA} y={390} scale={1.15} />
-      <PillowyCloudCluster x={960 + cloudDriftB * 0.6} y={295} scale={1.38} />
-      <PillowyCloudCluster x={1610 - cloudDriftA * 0.8} y={380} scale={1.12} />
-
-      {/* Tiny drifting hand-drawn puff circles */}
-      <DriftingPuff x={240 + Math.sin(globalFrame * 0.03) * 14} y={210} r={10} />
-      <DriftingPuff x={640 + Math.cos(globalFrame * 0.025) * 16} y={165} r={8} />
-      <DriftingPuff x={1310 + Math.sin(globalFrame * 0.028) * 15} y={180} r={9} />
-      <DriftingPuff x={1710 + Math.cos(globalFrame * 0.032) * 12} y={260} r={11} />
-      <DriftingPuff x={470 + Math.sin(globalFrame * 0.022) * 10} y={310} r={7} />
-
-      {/* Soft hand-drawn smiling sun */}
-      <g transform={`translate(172, 160) scale(${sunPulse})`}>
+      {/* Chunky sculpted sun with pinched clay-ray cones ticking in stop-motion */}
+      <g
+        transform={`translate(${175 + sunBoil.dx}, ${165 + sunBoil.dy}) scale(${sunBoil.sx}, ${sunBoil.sy})`}
+        filter="url(#clayShadow)"
+      >
         <g transform={`rotate(${sunRotate})`}>
-          {Array.from({ length: 12 }).map((_, i) => (
-            <line
+          {Array.from({ length: 10 }).map((_, i) => (
+            <path
               key={i}
-              x1={0}
-              y1={-84}
-              x2={0}
-              y2={-106}
-              stroke={INK}
-              strokeWidth={2.6}
-              strokeLinecap="round"
-              opacity={0.65}
-              transform={`rotate(${i * 30})`}
+              d="M -14 -72 Q 0 -122 14 -72 Z"
+              fill="url(#clayOrange)"
+              transform={`rotate(${i * 36})`}
             />
           ))}
         </g>
-        <circle cx={0} cy={0} r={66} fill={PALETTE.sunCore} stroke={INK} strokeWidth={2.8} />
-        {/* Tiny closed happy eyes */}
-        <path d="M -22 -8 Q -15 -15 -8 -8" stroke={INK} strokeWidth={2.4} fill="none" strokeLinecap="round" />
-        <path d="M 8 -8 Q 15 -15 22 -8" stroke={INK} strokeWidth={2.4} fill="none" strokeLinecap="round" />
-        {/* Blush ovals with tiny hatch lines */}
-        <ellipse cx={-28} cy={8} rx={9} ry={5.5} fill={PALETTE.blush} opacity={0.8} />
-        <ellipse cx={28} cy={8} rx={9} ry={5.5} fill={PALETTE.blush} opacity={0.8} />
-        <path d="M -10 10 Q 0 18 10 10" stroke={INK} strokeWidth={2.2} fill="none" strokeLinecap="round" />
+        <circle cx={0} cy={0} r={70} fill="url(#sunClay)" />
+        {/* Glossy specular highlight */}
+        <ellipse cx={-26} cy={-26} rx={18} ry={10} fill="#FFFFFF" opacity={0.48} transform="rotate(-30 -26 -26)" />
+        {/* Pressed-in clay button eyes */}
+        <circle cx={-18} cy={-6} r={7} fill="url(#clayEye)" />
+        <circle cx={-15.5} cy={-8.5} r={2.4} fill="#FFFFFF" />
+        <circle cx={18} cy={-6} r={7} fill="url(#clayEye)" />
+        <circle cx={20.5} cy={-8.5} r={2.4} fill="#FFFFFF" />
+        {/* Plump rosy clay cheeks */}
+        <ellipse cx={-30} cy={12} rx={11} ry={7.5} fill="url(#clayBlush)" opacity={0.85} />
+        <ellipse cx={30} cy={12} rx={11} ry={7.5} fill="url(#clayBlush)" opacity={0.85} />
+        <path d="M -14 14 Q 0 28 14 14" stroke="#6E3910" strokeWidth={5} fill="none" strokeLinecap="round" />
       </g>
 
-      {/* Progressive 7-Band Muted Storybook Rainbow Arch */}
-      <g>
-        <RainbowBand radius={620} color={PALETTE.red} progress={redBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
-        <RainbowBand radius={586} color={PALETTE.orange} progress={orangeBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
-        <RainbowBand radius={552} color={PALETTE.yellow} progress={yellowBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
-        <RainbowBand radius={518} color={PALETTE.green} progress={greenBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
-        <RainbowBand radius={484} color={PALETTE.blue} progress={blueBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
-        <RainbowBand radius={450} color={PALETTE.indigo} progress={indigoBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
-        <RainbowBand radius={416} color={PALETTE.violet} progress={violetBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
+      {/* Sculpted clay puffball clouds */}
+      <ClayCloud x={cloud1X} y={175} scale={1.08} sf={sf} seed={11} />
+      <ClayCloud x={cloud2X} y={120} scale={0.92} sf={sf} seed={22} />
+      <ClayCloud x={cloud3X} y={245} scale={0.82} sf={sf} seed={33} />
+
+      {/* Extruded 3D Play-Doh Rope Rainbow Arch (7 tubes) */}
+      <g filter="url(#clayEdge)">
+        <ClayRainbowRope radius={620} baseColor={PALETTE.red} darkColor={PALETTE.redDark} highlightColor={PALETTE.redLight} progress={redBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
+        <ClayRainbowRope radius={586} baseColor={PALETTE.orange} darkColor={PALETTE.orangeDark} highlightColor={PALETTE.orangeLight} progress={orangeBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
+        <ClayRainbowRope radius={552} baseColor={PALETTE.yellow} darkColor={PALETTE.yellowDark} highlightColor={PALETTE.yellowLight} progress={yellowBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
+        <ClayRainbowRope radius={518} baseColor={PALETTE.green} darkColor={PALETTE.greenDark} highlightColor={PALETTE.greenLight} progress={greenBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
+        <ClayRainbowRope radius={484} baseColor={PALETTE.blue} darkColor={PALETTE.blueDark} highlightColor={PALETTE.blueLight} progress={blueBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
+        <ClayRainbowRope radius={450} baseColor={PALETTE.indigo} darkColor={PALETTE.indigoDark} highlightColor={PALETTE.indigoLight} progress={indigoBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
+        <ClayRainbowRope radius={416} baseColor={PALETTE.violet} darkColor={PALETTE.violetDark} highlightColor={PALETTE.violetLight} progress={violetBandProgress} strokeWidth={34} shimmer={rainbowShimmer} />
       </g>
 
-      {/* Soft distant hills */}
+      {/* Far Play-Doh hill mound */}
+      <g filter="url(#clayShadow)">
+        <path
+          d="M -40 655 Q 340 495 760 615 Q 1190 475 1620 595 Q 1820 535 1960 580 L 1960 1100 L -40 1100 Z"
+          fill="url(#hillFarClay)"
+        />
+      </g>
+
+      {/* Chubby clay trees perched on midground ridge */}
+      <ClayTree x={210} y={620} scale={0.95} sf={sf} seed={41} />
+      <ClayTree x={305} y={615} scale={0.72} sf={sf} seed={42} />
+      <ClayTree x={1655} y={612} scale={1.0} sf={sf} seed={43} />
+      <ClayTree x={1755} y={625} scale={0.74} sf={sf} seed={44} />
+
+      {/* Midground sculpted hill mound */}
+      <g filter="url(#clayShadow)">
+        <path
+          d="M -40 705 Q 460 565 960 675 Q 1440 565 1960 660 L 1960 1100 L -40 1100 Z"
+          fill="url(#hillMidClay)"
+        />
+      </g>
+
+      {/* Foreground tabletop meadow mound */}
+      <g filter="url(#clayShadow)">
+        <path
+          d="M -40 758 Q 480 705 960 735 Q 1440 758 1960 705 L 1960 1100 L -40 1100 Z"
+          fill="url(#hillNearClay)"
+        />
+      </g>
+
+      {/* Rolled-out sandy clay path */}
       <path
-        d="M -10 645 Q 380 545 810 620 Q 1240 530 1650 610 Q 1810 580 1930 605 L 1930 1080 L -10 1080 Z"
-        fill={PALETTE.hillFar}
-        stroke={INK}
-        strokeWidth={2.2}
-        strokeOpacity={0.35}
+        d="M -20 792 Q 460 752 960 766 Q 1440 778 1940 726 L 1940 802 Q 1440 858 960 846 Q 460 830 -20 872 Z"
+        fill="url(#pathClay)"
+        filter="url(#clayShadowSoft)"
       />
 
-      {/* Midground olive-lime hill */}
-      <path
-        d="M -10 705 Q 460 610 960 680 Q 1460 600 1930 665 L 1930 1080 L -10 1080 Z"
-        fill={PALETTE.hillMid}
-        stroke={INK}
-        strokeWidth={2.4}
-        strokeOpacity={0.45}
-      />
-
-      {/* Foreground sunlit chartreuse grass */}
-      <path
-        d="M -10 755 Q 480 710 960 738 Q 1440 760 1930 715 L 1930 1080 L -10 1080 Z"
-        fill="url(#cozyMeadowGrad)"
-        stroke={INK}
-        strokeWidth={2.6}
-      />
-
-      {/* Warm cream-tan storybook path */}
-      <path
-        d="M -20 792 Q 460 752 960 766 Q 1440 778 1940 726 L 1940 798 Q 1440 854 960 842 Q 460 826 -20 868 Z"
-        fill={PALETTE.pathBase}
-        stroke={INK}
-        strokeWidth={2.2}
-        strokeOpacity={0.55}
-      />
-
-      {/* Delicate hand-drawn stepping stones */}
-      {[190, 440, 720, 1020, 1300, 1580, 1810].map((px, i) => {
-        const py = 808 - Math.sin((px / 1920) * Math.PI * 1.05) * 16 + (i % 2) * 12;
-        return (
-          <ellipse
-            key={i}
-            cx={px}
-            cy={py}
-            rx={24}
-            ry={8.5}
-            fill={PALETTE.cream}
-            stroke={INK}
-            strokeWidth={1.6}
-            opacity={0.78}
-          />
-        );
+      {/* Pressed-in clay pebbles along path */}
+      {[185, 435, 715, 1015, 1300, 1585, 1815].map((px, i) => {
+        const py = 812 - Math.sin((px / 1920) * Math.PI * 1.05) * 16 + (i % 2) * 12;
+        return <ellipse key={i} cx={px} cy={py} rx={26} ry={10} fill="url(#clayCream)" opacity={0.85} />;
       })}
 
-      {/* Continuity sparkle trails */}
-      <SparkleTrail opacity={orangeTrailOpacity} globalFrame={globalFrame} color={PALETTE.orange} startX={1060} phaseOffset={0.0} />
-      <SparkleTrail opacity={yellowTrailOpacity} globalFrame={globalFrame} color={PALETTE.yellow} startX={1200} phaseOffset={1.1} />
-      <SparkleTrail opacity={greenTrailOpacity} globalFrame={globalFrame} color={PALETTE.green} startX={1320} phaseOffset={2.2} />
-      <SparkleTrail opacity={blueTrailOpacity} globalFrame={globalFrame} color={PALETTE.blue} startX={1390} phaseOffset={3.3} />
-      <SparkleTrail opacity={indigoTrailOpacity} globalFrame={globalFrame} color={PALETTE.indigo} startX={1450} phaseOffset={4.4} />
-      <SparkleTrail opacity={violetTrailOpacity} globalFrame={globalFrame} color={PALETTE.violet} startX={1510} phaseOffset={5.5} />
+      {/* Continuity clay bead trails */}
+      <ClayBeadTrail opacity={orangeTrailOpacity} sf={sf} gradId="clayOrange" startX={1060} phaseOffset={0.0} />
+      <ClayBeadTrail opacity={yellowTrailOpacity} sf={sf} gradId="clayYellow" startX={1200} phaseOffset={1.1} />
+      <ClayBeadTrail opacity={greenTrailOpacity} sf={sf} gradId="clayGreen" startX={1320} phaseOffset={2.2} />
+      <ClayBeadTrail opacity={blueTrailOpacity} sf={sf} gradId="clayBlue" startX={1390} phaseOffset={3.3} />
+      <ClayBeadTrail opacity={indigoTrailOpacity} sf={sf} gradId="clayIndigo" startX={1450} phaseOffset={4.4} />
+      <ClayBeadTrail opacity={violetTrailOpacity} sf={sf} gradId="clayViolet" startX={1510} phaseOffset={5.5} />
 
-      {/* Botanical sage-green leaf clusters framing meadow corners */}
-      <BotanicalLeafCluster x={90} y={845} scale={1.18} flip={1} />
-      <BotanicalLeafCluster x={1835} y={838} scale={1.15} flip={-1} />
+      {/* Sculpted clay toadstools & chunky daisies */}
+      <ClayMushroom x={118} y={785} scale={1.08} capGrad="clayRed" />
+      <ClayMushroom x={182} y={806} scale={0.72} capGrad="clayOrange" />
+      <ClayMushroom x={1785} y={778} scale={0.98} capGrad="clayRed" />
 
-      {/* Hand-drawn grass tufts & cream/buttercup daisies */}
-      <GrassTuft x={260} y={770} s={0.95} />
-      <GrassTuft x={610} y={755} s={0.85} />
-      <GrassTuft x={1180} y={762} s={0.9} />
-      <GrassTuft x={1650} y={752} s={0.95} />
-      <GrassTuft x={880} y={865} s={0.85} />
+      <ClayDaisy x={315} y={850} swayDeg={swayA} scale={1.05} />
+      <ClayDaisy x={375} y={866} swayDeg={swayB} scale={0.82} />
+      <ClayDaisy x={1590} y={848} swayDeg={swayB} scale={1.0} />
+      <ClayDaisy x={1650} y={864} swayDeg={swayA} scale={0.8} />
 
-      <Daisy x={315} y={848} swayDeg={swayA} scale={1.0} petalColor={PALETTE.cream} />
-      <Daisy x={370} y={862} swayDeg={swayB} scale={0.78} petalColor={PALETTE.yellowLight} />
-      <Daisy x={1590} y={846} swayDeg={swayB} scale={0.98} petalColor={PALETTE.cream} />
-      <Daisy x={1645} y={860} swayDeg={swayA} scale={0.76} petalColor={PALETTE.yellowLight} />
-
-      {/* Delicate floating cream/white picture-book specks */}
-      {[
-        { x: 460, y: 245, c: PALETTE.cream },
-        { x: 1450, y: 215, c: PALETTE.creamSoft },
-        { x: 760, y: 155, c: PALETTE.yellowLight },
-        { x: 1210, y: 145, c: PALETTE.cream },
-        { x: 1680, y: 315, c: PALETTE.creamSoft },
-      ].map((sp, i) => {
-        const op = interpolate(
-          Math.sin(globalFrame * 0.08 + i * 1.7),
-          [-1, 1],
-          [0.25, 0.85],
-          { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
-        );
-        return (
-          <HandDrawnSparkle
-            key={i}
-            x={sp.x}
-            y={sp.y + Math.sin(globalFrame * 0.05 + i) * 7}
-            size={9}
-            color={sp.c}
-            opacity={op}
-          />
-        );
-      })}
-
-      {/* Subtle deterministic warm paper-grain speck overlay across whole frame */}
-      <g opacity={0.14} pointerEvents="none">
-        {Array.from({ length: 120 }).map((_, i) => {
-          const sx = (i * 173 + 41) % VIDEO_WIDTH;
-          const sy = (i * 251 + 29) % VIDEO_HEIGHT;
-          const sr = 1 + (i % 3) * 0.7;
-          return <circle key={i} cx={sx} cy={sy} r={sr} fill={i % 2 === 0 ? PALETTE.inkSoft : PALETTE.cream} />;
-        })}
-      </g>
+      {/* Studio overhead spotlight & soft corner vignette */}
+      <rect width={VIDEO_WIDTH} height={VIDEO_HEIGHT} fill="url(#spotlightOverlay)" pointerEvents="none" />
     </svg>
   );
 };
