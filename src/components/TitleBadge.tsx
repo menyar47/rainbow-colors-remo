@@ -1,6 +1,7 @@
 import React from "react";
 import { interpolate, spring } from "remotion";
 import { FONT_STACK, PALETTE } from "../theme/palette";
+import { stepFrame } from "../utils/stopMotion";
 
 interface TitleBadgeProps {
   title: string;
@@ -21,15 +22,16 @@ export const TitleBadge: React.FC<TitleBadgeProps> = ({
   appearFrame = 4,
   hideFrame = 92,
 }) => {
-  if (frame < appearFrame) return null;
+  const sf = stepFrame(frame, 3);
+  if (sf < appearFrame) return null;
 
   const enter = spring({
-    frame: frame - appearFrame,
+    frame: sf - appearFrame,
     fps,
-    config: { damping: 14, stiffness: 130, mass: 0.75 },
+    config: { damping: 12, stiffness: 150, mass: 0.72 },
   });
 
-  const exit = interpolate(frame, [hideFrame, hideFrame + 16], [1, 0], {
+  const exit = interpolate(sf, [hideFrame, hideFrame + 15], [1, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
@@ -41,7 +43,7 @@ export const TitleBadge: React.FC<TitleBadgeProps> = ({
     <div
       style={{
         position: "absolute",
-        top: 86,
+        top: 84,
         left: 0,
         right: 0,
         display: "flex",
@@ -54,45 +56,35 @@ export const TitleBadge: React.FC<TitleBadgeProps> = ({
     >
       <div
         style={{
-          padding: "16px 46px",
-          borderRadius: 30,
-          backgroundColor: PALETTE.cream,
-          color: PALETTE.ink,
+          padding: "16px 50px",
+          borderRadius: 42,
+          background: `linear-gradient(180deg, rgba(255,255,255,0.28) 0%, ${accentColor} 38%, rgba(0,0,0,0.22) 100%)`,
+          backgroundColor: accentColor,
+          color: "#FFFBF4",
           fontFamily: FONT_STACK.display,
-          fontSize: 56,
-          fontWeight: 700,
-          letterSpacing: 0.5,
-          border: `3px solid ${PALETTE.ink}`,
-          boxShadow: `0 7px 0 ${accentColor}`,
-          display: "flex",
-          alignItems: "center",
-          gap: 16,
+          fontSize: 58,
+          fontWeight: 900,
+          letterSpacing: 0.6,
+          textShadow: "0 4px 8px rgba(32,20,12,0.34)",
+          boxShadow:
+            "inset 0 6px 10px rgba(255,255,255,0.38), inset 0 -8px 12px rgba(0,0,0,0.24), 0 12px 22px rgba(26,18,12,0.32)",
         }}
       >
-        <span
-          style={{
-            width: 18,
-            height: 18,
-            borderRadius: 999,
-            backgroundColor: accentColor,
-            border: `2.5px solid ${PALETTE.ink}`,
-            display: "inline-block",
-          }}
-        />
-        <span>{title}</span>
+        {title}
       </div>
       {subtitle && (
         <div
           style={{
-            marginTop: 14,
-            padding: "7px 26px",
+            marginTop: 12,
+            padding: "8px 28px",
             borderRadius: 999,
-            backgroundColor: PALETTE.creamSoft,
-            color: PALETTE.inkSoft,
+            background: "linear-gradient(180deg, #FFFBF4 0%, #E7D5BE 100%)",
+            color: PALETTE.ink,
             fontFamily: FONT_STACK.body,
             fontSize: 26,
-            fontWeight: 700,
-            border: `2.2px solid ${PALETTE.ink}`,
+            fontWeight: 800,
+            boxShadow:
+              "inset 0 3px 6px rgba(255,255,255,0.85), inset 0 -4px 8px rgba(110,80,48,0.22), 0 8px 16px rgba(26,18,12,0.24)",
           }}
         >
           {subtitle}
@@ -107,14 +99,15 @@ export const ColorProgressPills: React.FC<{
   frame: number;
   fps: number;
 }> = ({ activeCount, frame, fps }) => {
+  const sf = stepFrame(frame, 3);
   const pills = [
-    { label: "R", full: "RED", color: PALETTE.red },
-    { label: "O", full: "ORANGE", color: PALETTE.orange },
-    { label: "Y", full: "YELLOW", color: PALETTE.yellow },
-    { label: "G", full: "GREEN", color: PALETTE.green },
-    { label: "B", full: "BLUE", color: PALETTE.blue },
-    { label: "I", full: "INDIGO", color: PALETTE.indigo },
-    { label: "V", full: "VIOLET", color: PALETTE.violet },
+    { label: "R", full: "RED", color: PALETTE.red, light: PALETTE.redLight },
+    { label: "O", full: "ORANGE", color: PALETTE.orange, light: PALETTE.orangeLight },
+    { label: "Y", full: "YELLOW", color: PALETTE.yellow, light: PALETTE.yellowLight },
+    { label: "G", full: "GREEN", color: PALETTE.green, light: PALETTE.greenLight },
+    { label: "B", full: "BLUE", color: PALETTE.blue, light: PALETTE.blueLight },
+    { label: "I", full: "INDIGO", color: PALETTE.indigo, light: PALETTE.indigoLight },
+    { label: "V", full: "VIOLET", color: PALETTE.violet, light: PALETTE.violetLight },
   ];
 
   const compact = activeCount > 3;
@@ -126,41 +119,43 @@ export const ColorProgressPills: React.FC<{
         top: 32,
         right: 40,
         display: "flex",
-        gap: compact ? 8 : 10,
-        padding: "8px 14px",
+        gap: compact ? 9 : 10,
+        padding: "10px 16px",
         borderRadius: 999,
-        backgroundColor: PALETTE.cardBg,
-        border: `2.5px solid ${PALETTE.ink}`,
-        boxShadow: "0 4px 0 rgba(45, 38, 35, 0.12)",
+        background: "linear-gradient(180deg, #FFFBF4 0%, #E7D5BE 100%)",
+        boxShadow:
+          "inset 0 4px 6px rgba(255,255,255,0.8), inset 0 -5px 8px rgba(110,80,48,0.2), 0 8px 16px rgba(26,18,12,0.25)",
       }}
     >
       {pills.map((p, i) => {
         const unlocked = i < activeCount;
         const pop = unlocked
           ? spring({
-              frame: Math.max(0, frame - i * 3),
+              frame: Math.max(0, sf - i * 3),
               fps,
-              config: { damping: 14, stiffness: 140 },
+              config: { damping: 12, stiffness: 150 },
             })
           : 1;
         return (
           <div
             key={p.full}
             style={{
-              width: compact ? 34 : "auto",
-              height: 34,
+              width: compact ? 36 : "auto",
+              height: 36,
               padding: compact ? 0 : "0 14px",
               borderRadius: 999,
-              backgroundColor: unlocked ? p.color : PALETTE.creamWarm,
-              color: unlocked ? (p.full === "YELLOW" ? PALETTE.ink : PALETTE.creamSoft) : "rgba(45,38,35,0.4)",
-              border: `2.2px solid ${PALETTE.ink}`,
+              background: unlocked
+                ? `radial-gradient(circle at 32% 28%, ${p.light}, ${p.color} 60%, rgba(0,0,0,0.28) 120%)`
+                : "linear-gradient(180deg, #DDD2C3 0%, #C4B5A3 100%)",
+              color: unlocked ? (p.full === "YELLOW" ? PALETTE.ink : "#FFFFFF") : "rgba(48,35,28,0.38)",
               fontFamily: FONT_STACK.display,
-              fontSize: 18,
-              fontWeight: 700,
+              fontSize: 19,
+              fontWeight: 900,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               transform: `scale(${unlocked ? pop : 0.9})`,
+              boxShadow: unlocked ? "0 4px 8px rgba(26,18,12,0.25)" : "inset 0 2px 4px rgba(0,0,0,0.16)",
             }}
           >
             {compact ? p.label : p.full}

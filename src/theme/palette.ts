@@ -7,76 +7,73 @@ export const FULL_45_FRAMES = EPISODE_FRAMES * 3; // 1350 frames = 45 seconds
 export const FULL_105_FRAMES = 3253;
 
 /**
- * Cozy hand-drawn vintage picture-book palette inspired by the 3 reference illustrations.
+ * Rich, tactile Plasticine / Play-Doh miniature studio palette.
  */
 export const PALETTE = {
-  // Charcoal-brown delicate ink & paper tones
-  ink: "#2D2623",
-  inkSoft: "#594D46",
-  cloudInk: "#6F8796",
-  cream: "#FAF3DF",
-  creamWarm: "#F4E9CE",
-  creamSoft: "#FDF9EE",
-  blush: "#F2A89B",
+  ink: "#30231C",
+  inkSoft: "#59443A",
+  cream: "#F5ECE0",
+  creamWarm: "#E8D8C3",
+  creamSoft: "#FFFBF4",
+  blush: "#EE8278",
 
-  // Sky & atmosphere (dusty slate/powder blue -> warm cream-blue horizon)
-  skyTop: "#9CB9CD",
-  skyMid: "#B9CEDB",
-  skyBottom: "#DCE4E1",
+  // Studio cyclorama sky
+  skyTop: "#5FA2D6",
+  skyMid: "#7DB9E8",
+  skyBottom: "#B6DCF7",
 
-  // Soft sunlit sun
-  sunCore: "#F7C948",
-  sunRay: "#F5D97E",
-  sunCheek: "#F2A89B",
+  // Clay sun
+  sunCore: "#FFC83D",
+  sunRay: "#F0A824",
+  sunCheek: "#EE8278",
 
-  // Sunlit chartreuse / olive-lime meadow & botanical sage leaves
-  hillFar: "#B8C47E",
-  hillMid: "#B4BE52",
-  hillNear: "#C7CA5A",
-  hillHighlight: "#D6DA7C",
-  sage: "#789B63",
-  sageLight: "#9CB789",
-  sageDark: "#5B7A4A",
-  pathBase: "#F1E3C2",
-  pathEdge: "#9E8B6B",
+  // Play-Doh meadow mounds
+  hillFar: "#58AE55",
+  hillMid: "#65B848",
+  hillNear: "#72BE45",
+  hillHighlight: "#A5E068",
+  sage: "#3CB04B",
+  sageLight: "#8FD87E",
+  sageDark: "#246B2F",
+  pathBase: "#E5C089",
+  pathEdge: "#B88E56",
 
-  // Harmonious muted-bright 7-band storybook rainbow
-  red: "#DC5A45",
-  redLight: "#F2A89B",
-  redDark: "#A93F30",
-  orange: "#F09E4F",
-  orangeLight: "#F9CDA0",
-  orangeDark: "#C2752E",
-  yellow: "#F7C948",
-  yellowLight: "#FBE59B",
-  yellowDark: "#B98D1F",
-  green: "#789B63",
-  greenLight: "#B6CFA4",
-  greenDark: "#527041",
-  blue: "#5A85A2",
-  blueLight: "#AFC7D6",
-  blueDark: "#3D627A",
-  indigo: "#4B567C",
-  indigoLight: "#9AA4C2",
-  indigoDark: "#323A57",
-  violet: "#8E6FA3",
-  violetLight: "#CBB8D8",
-  violetDark: "#634B75",
+  // Rich glossy Plasticine 7-band rainbow
+  red: "#E53E32",
+  redLight: "#FF8A7A",
+  redDark: "#9B1C16",
+  orange: "#F27A24",
+  orangeLight: "#FFC178",
+  orangeDark: "#A6460B",
+  yellow: "#F7C22A",
+  yellowLight: "#FFF4A8",
+  yellowDark: "#BA7F08",
+  green: "#3CB04B",
+  greenLight: "#A4EB8E",
+  greenDark: "#1D6E2E",
+  blue: "#2F80ED",
+  blueLight: "#9ED4FF",
+  blueDark: "#164A9E",
+  indigo: "#4F46CE",
+  indigoLight: "#A9ABFF",
+  indigoDark: "#29237C",
+  violet: "#9B47E0",
+  violetLight: "#E4B5FF",
+  violetDark: "#5C2094",
 
-  // UI surfaces
-  cardBg: "rgba(250, 243, 223, 0.96)",
-  shadow: "rgba(45, 38, 35, 0.14)",
+  cardBg: "rgba(245, 236, 224, 0.96)",
+  shadow: "rgba(38, 25, 18, 0.28)",
   white: "#FFFFFF",
 } as const;
 
 export const FONT_STACK = {
-  display: '"Fraunces", "Georgia", "Quicksand", "Trebuchet MS", serif',
+  display: '"Fredoka", "Nunito", "Quicksand", "Trebuchet MS", system-ui, sans-serif',
   body: '"Nunito", "Quicksand", "Trebuchet MS", system-ui, sans-serif',
 } as const;
 
 /**
  * Exact canonical handoff coordinates and scales so cast grows cleanly 1 -> 7
- * across 1920x1080 without overlapping edges or the karaoke bar.
+ * across 1920x1080 without overlapping edges or the karaoke banner.
  */
 export const HANDOFF_POSITIONS = {
   v1EndRuby: { x: 560, y: 690 },
