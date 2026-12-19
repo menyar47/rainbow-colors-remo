@@ -41,7 +41,7 @@ export const KaraokeBar: React.FC<KaraokeBarProps> = ({
         position: "absolute",
         left: 0,
         right: 0,
-        bottom: 62,
+        bottom: 58,
         display: "flex",
         justifyContent: "center",
         pointerEvents: "none",
@@ -52,26 +52,26 @@ export const KaraokeBar: React.FC<KaraokeBarProps> = ({
         style={{
           display: "inline-flex",
           alignItems: "center",
-          gap: 20,
-          padding: "22px 46px",
-          borderRadius: 999,
-          backgroundColor: PALETTE.cardBg,
-          border: `6px solid ${accentColor}`,
-          boxShadow: "0 16px 38px rgba(43, 33, 58, 0.22)",
+          gap: 18,
+          padding: "20px 44px",
+          borderRadius: 34,
+          backgroundColor: PALETTE.cream,
+          border: `3px solid ${PALETTE.ink}`,
+          boxShadow: "0 8px 0 rgba(45, 38, 35, 0.14)",
         }}
       >
         <span
           style={{
-            fontSize: 40,
+            fontSize: 34,
             lineHeight: 1,
             color: accentColor,
-            transform: `translateY(${Math.sin(frame * 0.42) * 5}px)`,
+            transform: `translateY(${Math.sin(frame * 0.36) * 4}px)`,
             display: "inline-block",
           }}
         >
           ♪
         </span>
-        <div style={{ display: "flex", gap: 18, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "nowrap" }}>
           {activeLine.words.map((word, idx) => {
             const isActive = frame >= word.startFrame && frame < word.endFrame;
             const isDone = frame >= word.endFrame;
@@ -81,12 +81,8 @@ export const KaraokeBar: React.FC<KaraokeBarProps> = ({
               [0, 1],
               { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
             );
-            const bounceY = isActive
-              ? -Math.sin(progress * Math.PI) * 18
-              : 0;
-            const scale = isActive
-              ? 1 + Math.sin(progress * Math.PI) * 0.16
-              : 1;
+            const bounceY = isActive ? -Math.sin(progress * Math.PI) * 14 : 0;
+            const scale = isActive ? 1 + Math.sin(progress * Math.PI) * 0.12 : 1;
 
             return (
               <div
@@ -98,35 +94,37 @@ export const KaraokeBar: React.FC<KaraokeBarProps> = ({
                   alignItems: "center",
                 }}
               >
-                {/* Bouncing sing-along ball above active word */}
                 {isActive && (
                   <div
                     style={{
                       position: "absolute",
-                      top: -28 + bounceY * 0.65,
-                      width: 18,
-                      height: 18,
+                      top: -24 + bounceY * 0.65,
+                      width: 14,
+                      height: 14,
                       borderRadius: 999,
                       backgroundColor: accentColor,
-                      border: "3px solid #FFFFFF",
-                      boxShadow: "0 4px 10px rgba(0,0,0,0.2)",
+                      border: `2.5px solid ${PALETTE.ink}`,
                     }}
                   />
                 )}
                 <span
                   style={{
                     fontFamily: FONT_STACK.display,
-                    fontSize: 52,
-                    fontWeight: 900,
-                    lineHeight: 1.1,
+                    fontSize: activeLine.words.length > 6 ? 40 : 48,
+                    fontWeight: 700,
+                    lineHeight: 1.15,
                     color: isActive
                       ? accentColor
                       : isDone
                       ? PALETTE.ink
-                      : "rgba(43, 33, 58, 0.48)",
+                      : "rgba(45, 38, 35, 0.45)",
                     transform: `translateY(${bounceY}px) scale(${scale})`,
-                    textShadow: isActive ? `0 4px 0 ${accentLight}` : "none",
+                    textDecoration: isActive ? "underline" : "none",
+                    textDecorationColor: accentLight,
+                    textDecorationThickness: 5,
+                    textUnderlineOffset: 6,
                     display: "inline-block",
+                    whiteSpace: "nowrap",
                   }}
                 >
                   {word.text}

@@ -6,57 +6,71 @@ export const FULL_45_FRAMES = EPISODE_FRAMES * 3; // 1350 frames = 45 seconds
 /** Exact length of sing_the_rainbow_together.mp3 (108.408125 s) at 30 fps rounded up so zero audio is clipped */
 export const FULL_105_FRAMES = 3253;
 
+/**
+ * Cozy hand-drawn vintage picture-book palette inspired by the 3 reference illustrations.
+ */
 export const PALETTE = {
-  // Sky & atmosphere
-  skyTop: "#7AD0FF",
-  skyMid: "#C8EEFF",
-  skyBottom: "#FFF9E6",
+  // Charcoal-brown delicate ink & paper tones
+  ink: "#2D2623",
+  inkSoft: "#594D46",
+  cloudInk: "#6F8796",
+  cream: "#FAF3DF",
+  creamWarm: "#F4E9CE",
+  creamSoft: "#FDF9EE",
+  blush: "#F2A89B",
 
-  // Sun
-  sunCore: "#FFE047",
-  sunRay: "#FFC928",
-  sunCheek: "#FF9E80",
+  // Sky & atmosphere (dusty slate/powder blue -> warm cream-blue horizon)
+  skyTop: "#9CB9CD",
+  skyMid: "#B9CEDB",
+  skyBottom: "#DCE4E1",
 
-  // Meadow hills
-  hillFar: "#B7E4C7",
-  hillMid: "#74C69D",
-  hillNear: "#40B66E",
-  hillHighlight: "#95D5B2",
-  pathBase: "#F4E2C1",
-  pathEdge: "#E5C99A",
+  // Soft sunlit sun
+  sunCore: "#F7C948",
+  sunRay: "#F5D97E",
+  sunCheek: "#F2A89B",
 
-  // All 7 Rainbow bands
-  red: "#EF4444",
-  redLight: "#FCA5A5",
-  redDark: "#B91C1C",
-  orange: "#F97316",
-  orangeLight: "#FDBA74",
-  orangeDark: "#C2410C",
-  yellow: "#FACC15",
-  yellowLight: "#FEF08A",
-  yellowDark: "#CA8A04",
-  green: "#22C55E",
-  greenLight: "#86EFAC",
-  greenDark: "#15803D",
-  blue: "#3B82F6",
-  blueLight: "#93C5FD",
-  blueDark: "#1D4ED8",
-  indigo: "#4F46E5",
-  indigoLight: "#A5B4FC",
-  indigoDark: "#312E81",
-  violet: "#9333EA",
-  violetLight: "#D8B4FE",
-  violetDark: "#6B21A8",
+  // Sunlit chartreuse / olive-lime meadow & botanical sage leaves
+  hillFar: "#B8C47E",
+  hillMid: "#B4BE52",
+  hillNear: "#C7CA5A",
+  hillHighlight: "#D6DA7C",
+  sage: "#789B63",
+  sageLight: "#9CB789",
+  sageDark: "#5B7A4A",
+  pathBase: "#F1E3C2",
+  pathEdge: "#9E8B6B",
 
-  // UI & text
-  ink: "#2B213A",
-  cardBg: "rgba(255, 255, 255, 0.92)",
-  shadow: "rgba(43, 33, 58, 0.16)",
+  // Harmonious muted-bright 7-band storybook rainbow
+  red: "#DC5A45",
+  redLight: "#F2A89B",
+  redDark: "#A93F30",
+  orange: "#F09E4F",
+  orangeLight: "#F9CDA0",
+  orangeDark: "#C2752E",
+  yellow: "#F7C948",
+  yellowLight: "#FBE59B",
+  yellowDark: "#B98D1F",
+  green: "#789B63",
+  greenLight: "#B6CFA4",
+  greenDark: "#527041",
+  blue: "#5A85A2",
+  blueLight: "#AFC7D6",
+  blueDark: "#3D627A",
+  indigo: "#4B567C",
+  indigoLight: "#9AA4C2",
+  indigoDark: "#323A57",
+  violet: "#8E6FA3",
+  violetLight: "#CBB8D8",
+  violetDark: "#634B75",
+
+  // UI surfaces
+  cardBg: "rgba(250, 243, 223, 0.96)",
+  shadow: "rgba(45, 38, 35, 0.14)",
   white: "#FFFFFF",
 } as const;
 
 export const FONT_STACK = {
-  display: '"Fredoka", "Nunito", "Quicksand", "Trebuchet MS", "Comic Sans MS", system-ui, sans-serif',
+  display: '"Fraunces", "Georgia", "Quicksand", "Trebuchet MS", serif',
   body: '"Nunito", "Quicksand", "Trebuchet MS", system-ui, sans-serif',
 } as const;
 
