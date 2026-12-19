@@ -1,0 +1,70 @@
+name: Render Sunny Rainbow Valley MP4s
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which video(s) to render"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - full-105s
+          - full-45s
+          - Rainbow-01-Red
+          - Rainbow-02-Orange
+          - Rainbow-03-Yellow
+          - Rainbow-04-Green
+          - Rainbow-05-Blue
+          - Rainbow-06-Indigo
+          - Rainbow-07-Violet
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install system libraries for headless Chromium & FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Render selected composition(s)
+        run: |
+          mkdir -p out
+          TARGET="${{ github.event.inputs.target }}"
+          if [ "$TARGET" = "all" ]; then
+            for COMP in Rainbow-01-Red Rainbow-02-Orange Rainbow-03-Yellow Rainbow-04-Green Rainbow-05-Blue Rainbow-06-Indigo Rainbow-07-Violet Rainbow-Full-105s; do
+              npx remotion render src/index.ts "$COMP" "out/${COMP}.mp4" --codec=h264 --crf=18
+            done
+          elif [ "$TARGET" = "full-105s" ]; then
+            npx remotion render src/index.ts Rainbow-Full-105s out/Rainbow-Full-105s.mp4 --codec=h264 --crf=18
+          elif [ "$TARGET" = "full-45s" ]; then
+            npx remotion render src/index.ts Rainbow-Full-45s out/Rainbow-Full-45s.mp4 --codec=h264 --crf=18
+          else
+            npx remotion render src/index.ts "$TARGET" "out/${TARGET}.mp4" --codec=h264 --crf=18
+          fi
+
+      - name: Upload rendered MP4 artifact(s)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sunny-rainbow-valley-mp4s-${{ github.event.inputs.target }}
+          path: out/*.mp4
+          retention-days: 14
