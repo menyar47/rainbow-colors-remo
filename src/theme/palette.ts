@@ -3,7 +3,8 @@ export const VIDEO_HEIGHT = 1080;
 export const VIDEO_FPS = 30;
 export const EPISODE_FRAMES = 450; // 15 seconds at 30 fps
 export const FULL_45_FRAMES = EPISODE_FRAMES * 3; // 1350 frames = 45 seconds
-export const FULL_105_FRAMES = EPISODE_FRAMES * 7; // 3150 frames = 105 seconds
+/** Exact length of sing_the_rainbow_together.mp3 (108.408125 s) at 30 fps rounded up so zero audio is clipped */
+export const FULL_105_FRAMES = 3253;
 
 export const PALETTE = {
   // Sky & atmosphere
@@ -60,8 +61,8 @@ export const FONT_STACK = {
 } as const;
 
 /**
- * Exact canonical handoff coordinates and scales so Videos 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
- * connect seamlessly without overlaps or clipping at 1920x1080.
+ * Exact canonical handoff coordinates and scales so cast grows cleanly 1 -> 7
+ * across 1920x1080 without overlapping edges or the karaoke bar.
  */
 export const HANDOFF_POSITIONS = {
   v1EndRuby: { x: 560, y: 690 },
@@ -71,7 +72,6 @@ export const HANDOFF_POSITIONS = {
   v3EndPip: { x: 960, y: 695 },
   v3EndSunny: { x: 1410, y: 682 },
 
-  // End of V4 (4 characters, scale 0.88)
   v4Scale: 0.88,
   v4End: {
     ruby: { x: 320, y: 700 },
@@ -80,7 +80,6 @@ export const HANDOFF_POSITIONS = {
     fern: { x: 1440, y: 706 },
   },
 
-  // End of V5 (5 characters, scale 0.78)
   v5Scale: 0.78,
   v5End: {
     ruby: { x: 250, y: 710 },
@@ -90,7 +89,6 @@ export const HANDOFF_POSITIONS = {
     skye: { x: 1520, y: 702 },
   },
 
-  // End of V6 (6 characters, scale 0.70)
   v6Scale: 0.70,
   v6End: {
     ruby: { x: 210, y: 718 },
@@ -101,7 +99,6 @@ export const HANDOFF_POSITIONS = {
     indy: { x: 1555, y: 716 },
   },
 
-  // V7 Grand Finale (7 characters, scale 0.64)
   v7Scale: 0.64,
   v7End: {
     ruby: { x: 185, y: 724 },
