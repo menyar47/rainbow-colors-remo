@@ -23,12 +23,11 @@ import { PALETTE, VIDEO_HEIGHT, VIDEO_WIDTH } from "../theme/palette";
 import { stepFrame } from "../utils/stopMotion";
 
 const S = SONG_SECTIONS;
-
 const CROSS_FADE = 18; // 0.6s smooth cross-dissolve overlap between clips
 
 interface ClipSegmentProps {
-  clipKey?: VideoClipKey;
-  videoSrc?: string;
+  clipKey: VideoClipKey;
+  videoSrc: string;
   fallbackImgSrc: string;
   durationInFrames: number;
   playbackRate?: number;
@@ -36,14 +35,13 @@ interface ClipSegmentProps {
   fadeInFrames?: number;
   fadeOutFrames?: number;
   zIndex: number;
-  gentleBreath?: boolean;
 }
 
 /**
- * Plays a muted `<OffthreadVideo>` clip inside a `<Sequence>` when available
- * in `public/videos/`, or cleanly falls back to its matching `public/scenes/*.jpg`
- * still plate when missing. Uses only a subtle 1.00–1.04 breathing scale so
- * the real claymation character animation shines without pan distortion.
+ * Plays one zero-loop muted `<OffthreadVideo>` clip inside a `<Sequence>` when
+ * available in `public/videos/`, or cleanly falls back to its matching
+ * `public/scenes/*.jpg` plate if missing. Uses only a very subtle 1.00–1.035
+ * breathing scale so real claymation character animation shines cleanly.
  */
 const ClipSegment: React.FC<ClipSegmentProps> = ({
   clipKey,
@@ -55,7 +53,6 @@ const ClipSegment: React.FC<ClipSegmentProps> = ({
   fadeInFrames = 0,
   fadeOutFrames = 0,
   zIndex,
-  gentleBreath = true,
 }) => {
   const localFrame = useCurrentFrame();
   const sf = stepFrame(localFrame, 3);
@@ -82,11 +79,9 @@ const ClipSegment: React.FC<ClipSegmentProps> = ({
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-  const breathScale = gentleBreath
-    ? 1.0 + 0.025 * progress + 0.012 * Math.sin(sf * 0.06)
-    : 1.0;
+  const breathScale = 1.0 + 0.024 * progress + 0.01 * Math.sin(sf * 0.06);
 
-  const useVideo = Boolean(clipKey && videoSrc && VIDEO_AVAILABILITY[clipKey]);
+  const useVideo = VIDEO_AVAILABILITY[clipKey];
 
   return (
     <AbsoluteFill
@@ -103,7 +98,7 @@ const ClipSegment: React.FC<ClipSegmentProps> = ({
           transformOrigin: "center center",
         }}
       >
-        {useVideo && videoSrc ? (
+        {useVideo ? (
           <OffthreadVideo
             src={staticFile(videoSrc)}
             muted
@@ -180,10 +175,10 @@ const ChorusSparkles: React.FC<{ frame: number; intensity: number }> = ({
 };
 
 /**
- * Final Claymation Movie composition (`Rainbow-Full-105s`, 3,253 frames @ 30 fps)
- * stitching the 6 generated 10-second muted MP4 clips in `public/videos/`
- * seamlessly to `public/audio/sing_the_rainbow_together.mp3`, with automatic
- * fallback to `public/scenes/*.jpg` whenever a clip is missing.
+ * Zero-Loop 10-Clip Claymation Movie (`Rainbow-Full-105s`, 3,253 frames @ 30 fps)
+ * stitched tightly to `public/audio/sing_the_rainbow_together.mp3`, featuring
+ * Option A floating sculpted Play-Doh bubble titles (NO box/button!) and
+ * word-by-word squash-and-stretch entrance/exit animations.
  */
 export const RainbowFull105s: React.FC = () => {
   const frame = useCurrentFrame();
@@ -248,7 +243,7 @@ export const RainbowFull105s: React.FC = () => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#1B1512", overflow: "hidden" }}>
-      {/* Master soundtrack (all video clips below are muted) */}
+      {/* Master soundtrack (all 10 video clips below are muted) */}
       <Audio src={staticFile("audio/sing_the_rainbow_together.mp3")} />
 
       {/* Hidden SVG defs providing sculpted 3D clay gradients for ConfettiBurst */}
@@ -261,21 +256,26 @@ export const RainbowFull105s: React.FC = () => {
         <ClayDefs boilSeed={Math.floor(frame / 3)} />
       </svg>
 
-      {/* --- Act 1: Intro Still (0-285 f) + 01-red.mp4 Verse 1 RED (285-525 f) --- */}
-      <Sequence from={0} durationInFrames={S.verse1Red + CROSS_FADE}>
+      {/* --- 1. Intro: 00-intro.mp4 (0-285 f / 00:00.0-00:09.5, 9.5 s @ 1.0x) --- */}
+      <Sequence from={0} durationInFrames={S.verse1Red + 9}>
         <ClipSegment
+          clipKey="intro"
+          videoSrc="videos/00-intro.mp4"
           fallbackImgSrc="scenes/01-intro-red.jpg"
-          durationInFrames={S.verse1Red + CROSS_FADE}
+          durationInFrames={S.verse1Red + 9}
+          playbackRate={1.0}
           fadeOutFrames={CROSS_FADE}
           zIndex={1}
         />
       </Sequence>
-      <Sequence from={S.verse1Red - 9} durationInFrames={S.verse2Orange - S.verse1Red + 27}>
+
+      {/* --- 2. Verse 1 RED: 01-red.mp4 (285-525 f / 00:09.5-00:17.5, 8.0 s @ 1.0x) --- */}
+      <Sequence from={S.verse1Red - 9} durationInFrames={S.verse2Orange - S.verse1Red + 18}>
         <ClipSegment
           clipKey="red"
           videoSrc="videos/01-red.mp4"
           fallbackImgSrc="scenes/01-intro-red.jpg"
-          durationInFrames={S.verse2Orange - S.verse1Red + 27}
+          durationInFrames={S.verse2Orange - S.verse1Red + 18}
           playbackRate={1.0}
           fadeInFrames={CROSS_FADE}
           fadeOutFrames={CROSS_FADE}
@@ -283,80 +283,83 @@ export const RainbowFull105s: React.FC = () => {
         />
       </Sequence>
 
-      {/* --- Act 2: 02-orange.mp4 (Verse 2 ORANGE + Chorus 1: 525-1200 f, 22.5 s) --- */}
-      <Sequence from={S.verse2Orange - 9} durationInFrames={354}>
+      {/* --- 3. Verse 2 ORANGE: 02-orange.mp4 (525-765 f / 00:17.5-00:25.5, 8.0 s @ 1.0x, NO loop) --- */}
+      <Sequence from={S.verse2Orange - 9} durationInFrames={S.chorus1Start - S.verse2Orange + 18}>
         <ClipSegment
           clipKey="orange"
           videoSrc="videos/02-orange.mp4"
           fallbackImgSrc="scenes/02-orange-chorus1.jpg"
-          durationInFrames={354}
-          playbackRate={0.85}
+          durationInFrames={S.chorus1Start - S.verse2Orange + 18}
+          playbackRate={1.0}
           fadeInFrames={CROSS_FADE}
           fadeOutFrames={CROSS_FADE}
           zIndex={3}
         />
       </Sequence>
-      <Sequence from={852} durationInFrames={S.verse3Yellow - 852 + CROSS_FADE}>
+
+      {/* --- 4. Chorus 1 Dance Party: 02b-chorus1-bridge.mp4 (765-1200 f / 00:25.5-00:40.0, 14.5 s @ 0.72x) --- */}
+      <Sequence from={S.chorus1Start - 9} durationInFrames={S.verse3Yellow - S.chorus1Start + 18}>
         <ClipSegment
-          clipKey="orange"
-          videoSrc="videos/02-orange.mp4"
+          clipKey="chorus1Bridge"
+          videoSrc="videos/02b-chorus1-bridge.mp4"
           fallbackImgSrc="scenes/02-orange-chorus1.jpg"
-          durationInFrames={S.verse3Yellow - 852 + CROSS_FADE}
-          playbackRate={0.82}
+          durationInFrames={S.verse3Yellow - S.chorus1Start + 18}
+          playbackRate={0.72}
           fadeInFrames={CROSS_FADE}
           fadeOutFrames={CROSS_FADE}
           zIndex={4}
         />
       </Sequence>
 
-      {/* --- Act 3: 03-yellow-green.mp4 (Yellow + Green + Chorus 2: 1200-2145 f, 31.5 s) --- */}
-      {/* 3a: Verse 3 YELLOW (1200-1485 f) */}
-      <Sequence from={S.verse3Yellow - 9} durationInFrames={309}>
+      {/* --- 5. Yellow -> Green: 03-yellow-green.mp4 (1200-1725 f / 00:40.0-00:57.5, 17.5 s @ 0.60x, NO loop) --- */}
+      <Sequence from={S.verse3Yellow - 9} durationInFrames={S.chorus2Start - S.verse3Yellow + 18}>
         <ClipSegment
           clipKey="yellowGreen"
           videoSrc="videos/03-yellow-green.mp4"
           fallbackImgSrc="scenes/03-yellow-green-chorus2.jpg"
-          durationInFrames={309}
-          playbackRate={0.97}
+          durationInFrames={S.chorus2Start - S.verse3Yellow + 18}
+          playbackRate={0.60}
           fadeInFrames={CROSS_FADE}
           fadeOutFrames={CROSS_FADE}
           zIndex={5}
         />
       </Sequence>
-      {/* 3b: Verse 4 GREEN (1485-1725 f — fresh start so Fern leaps in on beat!) */}
-      <Sequence from={S.verse4Green - 9} durationInFrames={267}>
+
+      {/* --- 6. Chorus 2 4-Friend Dance: 03b-chorus2-bridge.mp4 (1725-2145 f / 00:57.5-01:11.5, 14.0 s @ 0.75x) --- */}
+      <Sequence from={S.chorus2Start - 9} durationInFrames={S.verse5Blue - S.chorus2Start + 18}>
         <ClipSegment
-          clipKey="yellowGreen"
-          videoSrc="videos/03-yellow-green.mp4"
+          clipKey="chorus2Bridge"
+          videoSrc="videos/03b-chorus2-bridge.mp4"
           fallbackImgSrc="scenes/03-yellow-green-chorus2.jpg"
-          durationInFrames={267}
-          playbackRate={1.0}
+          durationInFrames={S.verse5Blue - S.chorus2Start + 18}
+          playbackRate={0.75}
           fadeInFrames={CROSS_FADE}
           fadeOutFrames={CROSS_FADE}
           zIndex={6}
         />
       </Sequence>
-      {/* 3c: Chorus 2 Dance Party (1725-2145 f — gentle rhythmic stretch) */}
-      <Sequence from={S.chorus2Start - 9} durationInFrames={S.verse5Blue - S.chorus2Start + 27}>
+
+      {/* --- 7. Verse 5 BLUE: 04-blue.mp4 (2145-2385 f / 01:11.5-01:19.5, 8.0 s trim @ 1.0x) --- */}
+      <Sequence from={S.verse5Blue - 9} durationInFrames={S.verse6Indigo - S.verse5Blue + 18}>
         <ClipSegment
-          clipKey="yellowGreen"
-          videoSrc="videos/03-yellow-green.mp4"
-          fallbackImgSrc="scenes/03-yellow-green-chorus2.jpg"
-          durationInFrames={S.verse5Blue - S.chorus2Start + 27}
-          playbackRate={0.67}
+          clipKey="blue"
+          videoSrc="videos/04-blue.mp4"
+          fallbackImgSrc="scenes/04-blue.jpg"
+          durationInFrames={S.verse6Indigo - S.verse5Blue + 18}
+          playbackRate={1.0}
           fadeInFrames={CROSS_FADE}
           fadeOutFrames={CROSS_FADE}
           zIndex={7}
         />
       </Sequence>
 
-      {/* --- Act 4: 04-blue.mp4 (Verse 5 BLUE: 2145-2385 f, clean 8.0 s trim) --- */}
-      <Sequence from={S.verse5Blue - 9} durationInFrames={S.verse6Indigo - S.verse5Blue + 27}>
+      {/* --- 8. Verse 6 INDIGO: 05-indigo.mp4 (2385-2685 f / 01:19.5-01:29.5, 10.0 s @ 1.0x) --- */}
+      <Sequence from={S.verse6Indigo - 9} durationInFrames={S.verse7Violet - S.verse6Indigo + 18}>
         <ClipSegment
-          clipKey="blue"
-          videoSrc="videos/04-blue.mp4"
-          fallbackImgSrc="scenes/04-blue.jpg"
-          durationInFrames={S.verse6Indigo - S.verse5Blue + 27}
+          clipKey="indigo"
+          videoSrc="videos/05-indigo.mp4"
+          fallbackImgSrc="scenes/05-indigo.jpg"
+          durationInFrames={S.verse7Violet - S.verse6Indigo + 18}
           playbackRate={1.0}
           fadeInFrames={CROSS_FADE}
           fadeOutFrames={CROSS_FADE}
@@ -364,43 +367,31 @@ export const RainbowFull105s: React.FC = () => {
         />
       </Sequence>
 
-      {/* --- Act 5: 05-indigo.mp4 (Verse 6 INDIGO: 2385-2685 f, exact 10.0 s 1:1) --- */}
-      <Sequence from={S.verse6Indigo - 9} durationInFrames={S.verse7Violet - S.verse6Indigo + 27}>
+      {/* --- 9. Verse 7 VIOLET: 06-violet-finale.mp4 (2685-2985 f / 01:29.5-01:39.5, 10.0 s @ 1.0x, NO loop) --- */}
+      <Sequence from={S.verse7Violet - 9} durationInFrames={2985 - S.verse7Violet + 18}>
         <ClipSegment
-          clipKey="indigo"
-          videoSrc="videos/05-indigo.mp4"
-          fallbackImgSrc="scenes/05-indigo.jpg"
-          durationInFrames={S.verse7Violet - S.verse6Indigo + 27}
-          playbackRate={0.92}
+          clipKey="violetFinale"
+          videoSrc="videos/06-violet-finale.mp4"
+          fallbackImgSrc="scenes/06-violet-finale.jpg"
+          durationInFrames={2985 - S.verse7Violet + 18}
+          playbackRate={1.0}
           fadeInFrames={CROSS_FADE}
           fadeOutFrames={CROSS_FADE}
           zIndex={9}
         />
       </Sequence>
 
-      {/* --- Act 6: 06-violet-finale.mp4 (Verse 7 VIOLET & Grand Finale: 2685-3253 f, 18.9 s) --- */}
-      <Sequence from={S.verse7Violet - 9} durationInFrames={309}>
+      {/* --- 10. Grand Finale Goodbye: 06b-finale-goodbye.mp4 (2985-3253 f / 01:39.5-01:48.4, 8.9 s @ 1.0x) --- */}
+      <Sequence from={2976} durationInFrames={S.songEnd - 2976}>
         <ClipSegment
-          clipKey="violetFinale"
-          videoSrc="videos/06-violet-finale.mp4"
+          clipKey="finaleGoodbye"
+          videoSrc="videos/06b-finale-goodbye.mp4"
           fallbackImgSrc="scenes/06-violet-finale.jpg"
-          durationInFrames={309}
-          playbackRate={0.97}
-          fadeInFrames={CROSS_FADE}
-          fadeOutFrames={CROSS_FADE}
-          zIndex={10}
-        />
-      </Sequence>
-      <Sequence from={2967} durationInFrames={S.songEnd - 2967}>
-        <ClipSegment
-          clipKey="violetFinale"
-          videoSrc="videos/06-violet-finale.mp4"
-          fallbackImgSrc="scenes/06-violet-finale.jpg"
-          durationInFrames={S.songEnd - 2967}
+          durationInFrames={S.songEnd - 2976}
           playbackRate={1.0}
           fadeInFrames={CROSS_FADE}
           fadeOutFrames={0}
-          zIndex={11}
+          zIndex={10}
         />
       </Sequence>
 
@@ -430,7 +421,7 @@ export const RainbowFull105s: React.FC = () => {
           inset: 0,
           pointerEvents: "none",
           zIndex: 21,
-          opacity: 0.045,
+          opacity: 0.04,
           mixBlendMode: "overlay",
         }}
         aria-hidden
@@ -453,7 +444,7 @@ export const RainbowFull105s: React.FC = () => {
           pointerEvents: "none",
           zIndex: 22,
           background:
-            "radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 58%, rgba(24,14,8,0.36) 100%)",
+            "radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 58%, rgba(24,14,8,0.34) 100%)",
         }}
       />
 
@@ -463,7 +454,7 @@ export const RainbowFull105s: React.FC = () => {
       <ConfettiBurst frame={frame} startFrame={S.chorus2Start + 25} />
       <ConfettiBurst frame={frame} startFrame={S.finaleRollCall} />
 
-      {/* --- Section Title Cards --- */}
+      {/* --- Option A: Floating 3D Sculpted Play-Doh Bubble Titles (NO box!) --- */}
       <TitleBadge
         title="Sunny Rainbow Valley"
         subtitle="Let's sing the rainbow together!"
@@ -471,7 +462,7 @@ export const RainbowFull105s: React.FC = () => {
         frame={frame}
         fps={fps}
         appearFrame={18}
-        hideFrame={S.verse1Red - 14}
+        hideFrame={S.verse1Red - 24}
       />
       <TitleBadge
         title="Color 1: RED!"
@@ -498,7 +489,7 @@ export const RainbowFull105s: React.FC = () => {
         frame={frame}
         fps={fps}
         appearFrame={S.chorus1Start + 10}
-        hideFrame={S.chorus1Start + 105}
+        hideFrame={S.chorus1Start + 102}
       />
       <TitleBadge
         title="Color 3: YELLOW!"
@@ -525,7 +516,7 @@ export const RainbowFull105s: React.FC = () => {
         frame={frame}
         fps={fps}
         appearFrame={S.chorus2Start + 10}
-        hideFrame={S.chorus2Start + 105}
+        hideFrame={S.chorus2Start + 102}
       />
       <TitleBadge
         title="Color 5: BLUE!"
@@ -561,7 +552,7 @@ export const RainbowFull105s: React.FC = () => {
         frame={frame}
         fps={fps}
         appearFrame={S.finaleCelebrate}
-        hideFrame={S.songEnd + 10}
+        hideFrame={S.songEnd - 22}
       />
 
       {/* --- Compact Rainbow Progress Dots --- */}

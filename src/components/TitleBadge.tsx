@@ -1,6 +1,6 @@
 import React from "react";
 import { interpolate, spring } from "remotion";
-import { FONT_STACK, PALETTE } from "../theme/palette";
+import { PALETTE } from "../theme/palette";
 import { stepFrame } from "../utils/stopMotion";
 
 interface TitleBadgeProps {
@@ -13,9 +13,142 @@ interface TitleBadgeProps {
   hideFrame?: number;
 }
 
+const BUBBLE_FONT =
+  "'Baloo 2', 'Fredoka', 'Arial Rounded MT Bold', 'Nunito', ui-rounded, sans-serif";
+
+/** Darken a hex color by a fraction (0..1) for rich 3D Play-Doh clay extrusion. */
+const shadeHex = (hex: string, amount: number): string => {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return "#4A2E1A";
+  const r = Math.max(0, Math.round(parseInt(clean.slice(0, 2), 16) * (1 - amount)));
+  const g = Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * (1 - amount)));
+  const b = Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * (1 - amount)));
+  return `rgb(${r}, ${g}, ${b})`;
+};
+
+/** Build stacked 3D clay extrusion + soft top highlight + natural drop shadow. */
+const clayTextShadow = (baseHex: string, depth = 7): string => {
+  const layers: string[] = [];
+  // Subtle crisp top-left inner highlight illusion
+  layers.push(`-1px -2px 0 rgba(255, 255, 255, 0.52)`);
+  // Layered sculpted Play-Doh thickness
+  for (let i = 1; i <= depth; i++) {
+    const shade = shadeHex(baseHex, 0.24 + (i / depth) * 0.28);
+    layers.push(`0px ${i}px 0 ${shade}`);
+  }
+  // Soft natural drop shadow for crisp readability over sky/clouds
+  layers.push(`0px ${depth + 7}px 14px rgba(28, 18, 10, 0.36)`);
+  layers.push(`0px ${depth + 12}px 26px rgba(28, 18, 10, 0.22)`);
+  return layers.join(", ");
+};
+
+const ClayWord: React.FC<{
+  word: string;
+  index: number;
+  frame: number;
+  fps: number;
+  appearFrame: number;
+  hideFrame: number;
+  fill: string;
+  fontSize: number;
+  strokeWidth: number;
+  strokeColor: string;
+  extrudeDepth: number;
+}> = ({
+  word,
+  index,
+  frame,
+  fps,
+  appearFrame,
+  hideFrame,
+  fill,
+  fontSize,
+  strokeWidth,
+  strokeColor,
+  extrudeDepth,
+}) => {
+  const sf = stepFrame(frame, 2);
+  const inStart = appearFrame + index * 4;
+  const outStart = hideFrame + index * 3;
+
+  if (frame < inStart) return null;
+
+  // Bouncy squash-and-stretch spring entrance
+  const enter = spring({
+    frame: Math.max(0, sf - inStart),
+    fps,
+    config: { damping: 9, stiffness: 190, mass: 0.68 },
+  });
+
+  // Clean word-by-word pop/drop exit
+  const exitProgress = interpolate(frame, [outStart, outStart + 10], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const exitScale = interpolate(exitProgress, [0, 0.28, 1], [1, 1.08, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const exitY = interpolate(exitProgress, [0, 1], [0, 34], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const opacity = interpolate(exitProgress, [0, 0.65, 1], [1, 0.9, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+
+  if (opacity <= 0.01) return null;
+
+  // Gentle breathing while held
+  const breath = Math.sin(sf * 0.14 + index * 0.9);
+  const breathScale = 1 + breath * 0.02;
+  const breathY = breath * 2.5;
+
+  // Squash-and-stretch curve during entrance
+  const enterStretch =
+    frame < inStart + 14
+      ? interpolate(enter, [0, 0.65, 1], [0.55, 1.12, 1], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        })
+      : 1;
+  const scaleX = enter * exitScale * breathScale * (2 - Math.min(1.12, Math.max(0.88, enterStretch)));
+  const scaleY = enter * exitScale * breathScale * enterStretch;
+
+  // Playful alternating tilt (-3deg / +2deg)
+  const baseTilt = index % 2 === 0 ? -2.8 : 2.2;
+  const tilt = baseTilt + Math.sin(sf * 0.11 + index * 1.4) * 1.1;
+
+  return (
+    <span
+      style={{
+        display: "inline-block",
+        fontFamily: BUBBLE_FONT,
+        fontSize,
+        fontWeight: 900,
+        lineHeight: 1.05,
+        letterSpacing: 1.2,
+        color: fill,
+        WebkitTextStroke: `${strokeWidth}px ${strokeColor}`,
+        paintOrder: "stroke fill",
+        textShadow: clayTextShadow(fill, extrudeDepth),
+        transform: `translateY(${(1 - enter) * -28 + breathY + exitY}px) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)}) rotate(${tilt.toFixed(2)}deg)`,
+        transformOrigin: "center bottom",
+        opacity,
+        whiteSpace: "nowrap",
+        userSelect: "none",
+      }}
+    >
+      {word}
+    </span>
+  );
+};
+
 /**
- * Warm cream & wood-trimmed cinematic title card styled to complement
- * real stop-motion claymation film photography.
+ * Option A: Floating, chunky 3D sculpted Play-Doh bubble letters with NO background
+ * box/button. Each word springs in sequentially with squash-and-stretch, breathes
+ * gently while held, and drops cleanly out word by word.
  */
 export const TitleBadge: React.FC<TitleBadgeProps> = ({
   title,
@@ -26,74 +159,94 @@ export const TitleBadge: React.FC<TitleBadgeProps> = ({
   appearFrame = 4,
   hideFrame = 92,
 }) => {
-  const sf = stepFrame(frame, 2);
   if (frame < appearFrame) return null;
 
-  const enter = spring({
-    frame: Math.max(0, sf - appearFrame),
-    fps,
-    config: { damping: 14, stiffness: 150, mass: 0.72 },
-  });
-
-  const exit = interpolate(frame, [hideFrame, hideFrame + 14], [1, 0], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-
-  const scale = enter * exit;
-  if (scale <= 0.01) return null;
+  const titleWords = title.split(/\s+/).filter(Boolean);
+  const subtitleWords = subtitle ? subtitle.split(/\s+/).filter(Boolean) : [];
+  const lastOutEnd =
+    hideFrame + Math.max(titleWords.length, subtitleWords.length) * 3 + 12;
+  if (frame > lastOutEnd) return null;
 
   return (
     <div
       style={{
         position: "absolute",
-        top: 38,
+        top: 52,
         left: 0,
         right: 0,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        transform: `scale(${scale})`,
-        transformOrigin: "center top",
         pointerEvents: "none",
         zIndex: 35,
+        padding: "0 48px",
       }}
     >
+      {/* Floating Play-Doh Bubble Title (NO box, NO pill background) */}
       <div
         style={{
-          padding: "11px 38px",
-          borderRadius: 999,
-          background: `linear-gradient(180deg, rgba(255,255,255,0.22) 0%, ${accentColor} 45%, rgba(0,0,0,0.2) 100%)`,
-          backgroundColor: accentColor,
-          color: "#FFFBF4",
-          fontFamily: FONT_STACK.display,
-          fontSize: 44,
-          fontWeight: 900,
-          letterSpacing: 0.4,
-          border: "3px solid rgba(255, 248, 232, 0.78)",
-          textShadow: "0 3px 8px rgba(24,15,8,0.38)",
-          boxShadow: "0 10px 24px rgba(20,12,6,0.34)",
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          alignItems: "baseline",
+          columnGap: 20,
+          rowGap: 6,
         }}
       >
-        {title}
+        {titleWords.map((word, i) => {
+          // Alternate warm sunny yellow with the active section clay color for playful variety
+          const isAccentWord =
+            titleWords.length === 1 ||
+            word.includes("!") ||
+            i % 2 === 1;
+          const fill = isAccentWord ? accentColor : "#FACC15";
+          return (
+            <ClayWord
+              key={`${title}-w-${i}`}
+              word={word}
+              index={i}
+              frame={frame}
+              fps={fps}
+              appearFrame={appearFrame}
+              hideFrame={hideFrame}
+              fill={fill}
+              fontSize={86}
+              strokeWidth={7}
+              strokeColor="#FFF9ED"
+              extrudeDepth={8}
+            />
+          );
+        })}
       </div>
-      {subtitle && (
+
+      {/* Floating Subtitle Words (NO box) */}
+      {subtitleWords.length > 0 && (
         <div
           style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "center",
+            alignItems: "baseline",
+            columnGap: 11,
             marginTop: 8,
-            padding: "5px 22px",
-            borderRadius: 999,
-            background: "rgba(255, 249, 238, 0.88)",
-            backdropFilter: "blur(6px)",
-            color: "#352418",
-            fontFamily: FONT_STACK.body,
-            fontSize: 21,
-            fontWeight: 800,
-            border: "2px solid rgba(139, 98, 60, 0.45)",
-            boxShadow: "0 6px 14px rgba(20,12,6,0.24)",
           }}
         >
-          {subtitle}
+          {subtitleWords.map((word, i) => (
+            <ClayWord
+              key={`${title}-sw-${i}`}
+              word={word}
+              index={i}
+              frame={frame}
+              fps={fps}
+              appearFrame={appearFrame + 6}
+              hideFrame={hideFrame - 2}
+              fill="#FFFDF6"
+              fontSize={40}
+              strokeWidth={4}
+              strokeColor={shadeHex(accentColor, 0.35)}
+              extrudeDepth={4}
+            />
+          ))}
         </div>
       )}
     </div>
@@ -101,7 +254,7 @@ export const TitleBadge: React.FC<TitleBadgeProps> = ({
 };
 
 /**
- * Compact rainbow progress dots set inside a warm cream/wood pill in the top-right corner.
+ * Compact rainbow progress dots in the top-right corner.
  */
 export const ColorProgressPills: React.FC<{
   activeCount: 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -129,9 +282,9 @@ export const ColorProgressPills: React.FC<{
         gap: 8,
         padding: "8px 14px",
         borderRadius: 999,
-        background: "rgba(255, 249, 238, 0.82)",
+        background: "rgba(255, 249, 238, 0.8)",
         backdropFilter: "blur(6px)",
-        border: "2px solid rgba(139, 98, 60, 0.5)",
+        border: "2px solid rgba(139, 98, 60, 0.48)",
         boxShadow: "0 6px 16px rgba(20,12,6,0.28)",
         zIndex: 38,
         pointerEvents: "none",

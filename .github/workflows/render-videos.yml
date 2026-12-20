@@ -59,16 +59,16 @@ jobs:
         run: |
           node scripts/detect-videos.mjs
           MISSING=0
-          for F in 01-red.mp4 02-orange.mp4 03-yellow-green.mp4 04-blue.mp4 05-indigo.mp4 06-violet-finale.mp4; do
+          for F in 00-intro.mp4 01-red.mp4 02-orange.mp4 02b-chorus1-bridge.mp4 03-yellow-green.mp4 03b-chorus2-bridge.mp4 04-blue.mp4 05-indigo.mp4 06-violet-finale.mp4 06b-finale-goodbye.mp4; do
             if [ ! -s "public/videos/$F" ]; then
               echo "::warning::Missing public/videos/$F — slot will automatically fall back to its matching public/scenes/*.jpg plate."
               MISSING=$((MISSING + 1))
             fi
           done
           if [ "$MISSING" -gt 0 ]; then
-            echo "Note: $MISSING of 6 MP4 clip(s) missing; continuing safely with JPG fallbacks."
+            echo "Note: $MISSING of 10 MP4 clip(s) missing; continuing safely with JPG fallbacks."
           else
-            echo "All 6 claymation MP4 clips found!"
+            echo "All 10 claymation MP4 clips found!"
           fi
 
       - name: Typecheck
