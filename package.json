@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "start": "remotion studio src/index.ts",
-    "build": "remotion bundle src/index.ts",
+    "build": "node scripts/detect-videos.mjs && remotion bundle src/index.ts",
     "typecheck": "tsc --noEmit",
     "audio": "python3 scripts/generate_audio.py",
     "render:red": "remotion render src/index.ts Rainbow-01-Red out/Rainbow-01-Red.mp4 --codec=h264 --crf=18",
@@ -16,8 +16,9 @@
     "render:indigo": "remotion render src/index.ts Rainbow-06-Indigo out/Rainbow-06-Indigo.mp4 --codec=h264 --crf=18",
     "render:violet": "remotion render src/index.ts Rainbow-07-Violet out/Rainbow-07-Violet.mp4 --codec=h264 --crf=18",
     "render:full-45": "remotion render src/index.ts Rainbow-Full-45s out/Rainbow-Full-45s.mp4 --codec=h264 --crf=18",
-    "render:full-105": "remotion render src/index.ts Rainbow-Full-105s out/Rainbow-Full-105s.mp4 --codec=h264 --crf=18",
-    "render:all": "npm run render:red && npm run render:orange && npm run render:yellow && npm run render:green && npm run render:blue && npm run render:indigo && npm run render:violet && npm run render:full-105"
+    "render:full-105": "node scripts/detect-videos.mjs && remotion render src/index.ts Rainbow-Full-105s out/Rainbow-Full-105s.mp4 --codec=h264 --crf=18",
+    "render:all": "npm run render:red && npm run render:orange && npm run render:yellow && npm run render:green && npm run render:blue && npm run render:indigo && npm run render:violet && npm run render:full-105",
+    "detect-videos": "node scripts/detect-videos.mjs"
   },
   "dependencies": {
     "@remotion/cli": "4.0.290",

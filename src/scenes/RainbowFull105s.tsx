@@ -2,8 +2,9 @@ import React from "react";
 import {
   AbsoluteFill,
   Audio,
-  Easing,
   Img,
+  OffthreadVideo,
+  Sequence,
   interpolate,
   staticFile,
   useCurrentFrame,
@@ -14,88 +15,110 @@ import { ConfettiBurst } from "../components/ConfettiBurst";
 import { KaraokeBar } from "../components/KaraokeBar";
 import { ColorProgressPills, TitleBadge } from "../components/TitleBadge";
 import { SONG_SECTIONS, SYNCED_SONG_LYRICS } from "../data/songTimeline";
+import {
+  VIDEO_AVAILABILITY,
+  type VideoClipKey,
+} from "../data/videoAvailability";
 import { PALETTE, VIDEO_HEIGHT, VIDEO_WIDTH } from "../theme/palette";
 import { stepFrame } from "../utils/stopMotion";
 
 const S = SONG_SECTIONS;
 
-/** Safely clamp Ken Burns pan so edges never expose empty space, even under tilt. */
-const clampPan = (tx: number, ty: number, scale: number, extraMargin = 32) => {
-  const maxX = Math.max(0, ((scale - 1) / 2) * VIDEO_WIDTH - extraMargin);
-  const maxY = Math.max(0, ((scale - 1) / 2) * VIDEO_HEIGHT - extraMargin);
-  return {
-    x: Math.max(-maxX, Math.min(maxX, tx)),
-    y: Math.max(-maxY, Math.min(maxY, ty)),
-  };
-};
+const CROSS_FADE = 18; // 0.6s smooth cross-dissolve overlap between clips
 
-interface CameraPose {
-  scale: number;
-  x: number;
-  y: number;
-  rotate?: number;
-}
-
-const interpolatePose = (
-  frame: number,
-  frames: number[],
-  scales: number[],
-  xs: number[],
-  ys: number[]
-): CameraPose => {
-  const opts = {
-    extrapolateLeft: "clamp" as const,
-    extrapolateRight: "clamp" as const,
-    easing: Easing.inOut(Easing.cubic),
-  };
-  const scale = interpolate(frame, frames, scales, opts);
-  const rawX = interpolate(frame, frames, xs, opts);
-  const rawY = interpolate(frame, frames, ys, opts);
-  const clamped = clampPan(rawX, rawY, scale);
-  return { scale, x: clamped.x, y: clamped.y };
-};
-
-interface ScenePlateProps {
-  src: string;
-  pose: CameraPose;
-  opacity: number;
-  irisRadiusPct?: number; // 0..150 when doing a circular iris wipe reveal
+interface ClipSegmentProps {
+  clipKey?: VideoClipKey;
+  videoSrc?: string;
+  fallbackImgSrc: string;
+  durationInFrames: number;
+  playbackRate?: number;
+  startFrom?: number;
+  fadeInFrames?: number;
+  fadeOutFrames?: number;
   zIndex: number;
+  gentleBreath?: boolean;
 }
 
-const ScenePlate: React.FC<ScenePlateProps> = ({
-  src,
-  pose,
-  opacity,
-  irisRadiusPct,
+/**
+ * Plays a muted `<OffthreadVideo>` clip inside a `<Sequence>` when available
+ * in `public/videos/`, or cleanly falls back to its matching `public/scenes/*.jpg`
+ * still plate when missing. Uses only a subtle 1.00–1.04 breathing scale so
+ * the real claymation character animation shines without pan distortion.
+ */
+const ClipSegment: React.FC<ClipSegmentProps> = ({
+  clipKey,
+  videoSrc,
+  fallbackImgSrc,
+  durationInFrames,
+  playbackRate = 1,
+  startFrom = 0,
+  fadeInFrames = 0,
+  fadeOutFrames = 0,
   zIndex,
+  gentleBreath = true,
 }) => {
-  if (opacity <= 0.005) return null;
-  const clipPath =
-    irisRadiusPct !== undefined && irisRadiusPct < 149
-      ? `circle(${irisRadiusPct}% at 50% 50%)`
-      : undefined;
+  const localFrame = useCurrentFrame();
+  const sf = stepFrame(localFrame, 3);
+
+  const fadeIn =
+    fadeInFrames > 0
+      ? interpolate(localFrame, [0, fadeInFrames], [0, 1], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        })
+      : 1;
+  const fadeOut =
+    fadeOutFrames > 0
+      ? interpolate(
+          localFrame,
+          [durationInFrames - fadeOutFrames, durationInFrames],
+          [1, 0],
+          { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+        )
+      : 1;
+  const opacity = fadeIn * fadeOut;
+
+  const progress = interpolate(localFrame, [0, Math.max(1, durationInFrames)], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const breathScale = gentleBreath
+    ? 1.0 + 0.025 * progress + 0.012 * Math.sin(sf * 0.06)
+    : 1.0;
+
+  const useVideo = Boolean(clipKey && videoSrc && VIDEO_AVAILABILITY[clipKey]);
 
   return (
     <AbsoluteFill
       style={{
         opacity,
-        clipPath,
         overflow: "hidden",
         zIndex,
         backgroundColor: "#1B1512",
       }}
     >
-      <Img
-        src={staticFile(src)}
+      <AbsoluteFill
         style={{
-          width: "100%",
-          height: "100%",
-          objectFit: "cover",
-          transform: `translate3d(${pose.x.toFixed(1)}px, ${pose.y.toFixed(1)}px, 0) scale(${pose.scale.toFixed(4)}) rotate(${(pose.rotate ?? 0).toFixed(2)}deg)`,
+          transform: `scale(${breathScale.toFixed(4)})`,
           transformOrigin: "center center",
         }}
-      />
+      >
+        {useVideo && videoSrc ? (
+          <OffthreadVideo
+            src={staticFile(videoSrc)}
+            muted
+            volume={0}
+            playbackRate={playbackRate}
+            startFrom={startFrom}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        ) : (
+          <Img
+            src={staticFile(fallbackImgSrc)}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        )}
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 };
@@ -157,48 +180,23 @@ const ChorusSparkles: React.FC<{ frame: number; intensity: number }> = ({
 };
 
 /**
- * Cinema-style miniature claymation music video (108.4 s / 3253 frames @ 30 fps)
- * built directly around the 6 generated Aardman-style claymation image plates
- * in `public/scenes/` and tightly synced to `sing_the_rainbow_together.mp3`.
+ * Final Claymation Movie composition (`Rainbow-Full-105s`, 3,253 frames @ 30 fps)
+ * stitching the 6 generated 10-second muted MP4 clips in `public/videos/`
+ * seamlessly to `public/audio/sing_the_rainbow_together.mp3`, with automatic
+ * fallback to `public/scenes/*.jpg` whenever a clip is missing.
  */
 export const RainbowFull105s: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  // Stepped stop-motion frame ("on 3s" for micro-jitter/breath, "on 2s" for snappy dance hits)
-  const sf3 = stepFrame(frame, 3);
   const sf2 = stepFrame(frame, 2);
-
-  // 120 BPM = 2 beats/sec = 1 beat every 15 frames at 30 fps
-  const beatPeriod = 15;
+  const sf3 = stepFrame(frame, 3);
+  const beatPeriod = 15; // 120 BPM @ 30 fps
   const beatWave = Math.abs(Math.sin((sf2 / beatPeriod) * Math.PI));
-  const beatIndex = Math.floor(sf2 / beatPeriod);
+
   const inChorus1 = frame >= S.chorus1Start && frame < S.verse3Yellow;
   const inChorus2 = frame >= S.chorus2Start && frame < S.verse5Blue;
   const inFinale = frame >= S.finaleRollCall;
-  const isDanceSection = inChorus1 || inChorus2 || inFinale;
-
-  // Gentle stepped stop-motion camera breath & dance bounce
-  const breathY = Math.sin(sf3 * 0.14) * 3.5;
-  const breathScale = Math.sin(sf3 * 0.09) * 0.004;
-  const danceBounceY = isDanceSection ? -beatWave * 11 : 0;
-  const danceScale = isDanceSection ? beatWave * 0.024 : 0;
-  const danceTilt = isDanceSection
-    ? (beatIndex % 2 === 0 ? 1 : -1) *
-      (inChorus2 ? 1.6 : inFinale ? 1.0 : 1.3) *
-      Math.sin(((sf2 % beatPeriod) / beatPeriod) * Math.PI)
-    : Math.sin(sf3 * 0.06) * 0.25;
-
-  const applyFeel = (pose: CameraPose): CameraPose => {
-    const scale = pose.scale + breathScale + danceScale;
-    const clamped = clampPan(pose.x, pose.y + breathY + danceBounceY, scale);
-    return {
-      scale,
-      x: clamped.x,
-      y: clamped.y,
-      rotate: danceTilt,
-    };
-  };
 
   // --- Active accent color & progress dot count ---
   let accent: string = PALETTE.red;
@@ -235,147 +233,22 @@ export const RainbowFull105s: React.FC = () => {
     activeCount = 7;
   }
 
-  // --- Act 1: 01-intro-red.jpg (0 -> 525) ---
-  const p1Pose = applyFeel(
-    interpolatePose(
-      frame,
-      [0, 225, 285, 348, 378, 412, 468, 525],
-      [1.04, 1.12, 1.24, 1.32, 1.34, 1.32, 1.10, 1.05],
-      [0, 0, 0, 195, -140, -250, -30, 0],
-      [0, -10, 38, -110, -128, -58, -12, 0]
-    )
-  );
-  const p1Opacity = interpolate(frame, [510, 535], [1, 0], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-
-  // --- Act 2: 02-orange-chorus1.jpg (525 -> 1200) ---
-  // Iris wipe reveal entering Act 2
-  const p2Iris = interpolate(frame, [510, 538], [0, 150], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.out(Easing.cubic),
-  });
-  const p2Pose = applyFeel(
-    interpolatePose(
-      frame,
-      [510, 592, 622, 654, 708, 765, 860, 960, 1080, 1200],
-      [1.06, 1.14, 1.28, 1.30, 1.32, 1.08, 1.14, 1.10, 1.16, 1.07],
-      [0, -35, 215, -265, -245, 0, 45, -55, 20, 0],
-      [0, 12, -120, 24, -140, 30, 8, -18, 12, 0]
-    )
-  );
-  const p2Opacity =
-    interpolate(frame, [510, 520], [0, 1], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    }) *
-    interpolate(frame, [1182, 1212], [1, 0], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-
-  // --- Act 3: 03-yellow-green-chorus2.jpg (1200 -> 2145) ---
-  // Smooth cross-dissolve in; pan left for Yellow (Sunny/sunflower/banana/bee),
-  // pan right for Green (Fern/broccoli/pear), pull wide for Chorus 2!
-  const p3Pose = applyFeel(
-    interpolatePose(
-      frame,
-      [1182, 1270, 1320, 1360, 1415, 1485, 1545, 1605, 1668, 1725, 1850, 1980, 2145],
-      [1.06, 1.24, 1.32, 1.30, 1.26, 1.08, 1.26, 1.28, 1.34, 1.08, 1.15, 1.10, 1.06],
-      [0, 195, 280, 295, 190, 25, -145, -235, -310, 0, -40, 45, 0],
-      [0, -85, -15, 55, -100, 18, -90, 36, -90, 12, -12, 14, 0]
-    )
-  );
-  const p3Opacity =
-    interpolate(frame, [1182, 1212], [0, 1], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    }) *
-    interpolate(frame, [2126, 2158], [1, 0], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-
-  // --- Act 4: 04-blue.jpg (2145 -> 2385) ---
-  // Circular iris wipe reveal entering the Rainbow Amphitheater
-  const p4Iris = interpolate(frame, [2126, 2156], [0, 150], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.out(Easing.cubic),
-  });
-  const p4Pose = applyFeel(
-    interpolatePose(
-      frame,
-      [2126, 2210, 2245, 2275, 2328, 2385],
-      [1.06, 1.24, 1.30, 1.32, 1.30, 1.06],
-      [0, 0, 195, -180, -235, 0],
-      [0, -90, -145, 40, 145, 8]
-    )
-  );
-  const p4Opacity =
-    interpolate(frame, [2126, 2138], [0, 1], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    }) *
-    interpolate(frame, [2368, 2400], [1, 0], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-
-  // --- Act 5: 05-indigo.jpg (2385 -> 2685) ---
-  const p5Pose = applyFeel(
-    interpolatePose(
-      frame,
-      [2368, 2460, 2498, 2532, 2590, 2685],
-      [1.06, 1.28, 1.32, 1.34, 1.36, 1.06],
-      [0, -220, -52, 180, 145, 0],
-      [0, 18, -148, -96, -155, 12]
-    )
-  );
-  const p5Opacity =
-    interpolate(frame, [2368, 2400], [0, 1], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    }) *
-    interpolate(frame, [2666, 2700], [1, 0], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-
-  // --- Act 6: 06-violet-finale.jpg (2685 -> 3253) ---
-  // Focus right on Vivi & grapes/plum during Violet verse, then slowly pull out
-  // across all 7 cheering friends waving goodbye!
-  const p6Pose = applyFeel(
-    interpolatePose(
-      frame,
-      [2666, 2758, 2816, 2880, 2995, 3105, 3253],
-      [1.06, 1.28, 1.32, 1.20, 1.08, 1.04, 1.02],
-      [0, -255, -268, -90, 0, 0, 0],
-      [0, -32, -142, -25, 0, 0, 0]
-    )
-  );
-  const p6Opacity = interpolate(frame, [2666, 2700], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-
-  // --- Warm light-leak bloom on Chorus 1, Chorus 2 & Grand Finale ---
+  // Soft warm light-leak bloom on Chorus 1, Chorus 2 & Grand Finale
   const lightLeakStrength =
-    (inChorus1 ? 0.24 : inChorus2 ? 0.28 : inFinale ? 0.22 : 0.0) *
+    (inChorus1 ? 0.18 : inChorus2 ? 0.22 : inFinale ? 0.18 : 0.0) *
     (0.65 + 0.35 * beatWave);
 
-  // --- Soft farewell fade at the very end ---
-  const endFadeOut = interpolate(frame, [S.songEnd - 38, S.songEnd], [0, 0.72], {
+  const sparkleIntensity = inChorus1 ? 0.78 : inChorus2 ? 0.9 : inFinale ? 1 : 0;
+
+  // Soft twilight fade-out on "Bye-bye!"
+  const endFadeOut = interpolate(frame, [S.songEnd - 40, S.songEnd], [0, 0.78], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-
-  const sparkleIntensity = inChorus1 ? 0.8 : inChorus2 ? 0.92 : inFinale ? 1 : 0;
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#1B1512", overflow: "hidden" }}>
+      {/* Master soundtrack (all video clips below are muted) */}
       <Audio src={staticFile("audio/sing_the_rainbow_together.mp3")} />
 
       {/* Hidden SVG defs providing sculpted 3D clay gradients for ConfettiBurst */}
@@ -388,45 +261,148 @@ export const RainbowFull105s: React.FC = () => {
         <ClayDefs boilSeed={Math.floor(frame / 3)} />
       </svg>
 
-      {/* --- 6 Aardman-Style Claymation Scene Plates --- */}
-      <ScenePlate
-        src="scenes/01-intro-red.jpg"
-        pose={p1Pose}
-        opacity={p1Opacity}
-        zIndex={1}
-      />
-      <ScenePlate
-        src="scenes/02-orange-chorus1.jpg"
-        pose={p2Pose}
-        opacity={p2Opacity}
-        irisRadiusPct={frame < 542 ? p2Iris : undefined}
-        zIndex={2}
-      />
-      <ScenePlate
-        src="scenes/03-yellow-green-chorus2.jpg"
-        pose={p3Pose}
-        opacity={p3Opacity}
-        zIndex={3}
-      />
-      <ScenePlate
-        src="scenes/04-blue.jpg"
-        pose={p4Pose}
-        opacity={p4Opacity}
-        irisRadiusPct={frame < 2160 ? p4Iris : undefined}
-        zIndex={4}
-      />
-      <ScenePlate
-        src="scenes/05-indigo.jpg"
-        pose={p5Pose}
-        opacity={p5Opacity}
-        zIndex={5}
-      />
-      <ScenePlate
-        src="scenes/06-violet-finale.jpg"
-        pose={p6Pose}
-        opacity={p6Opacity}
-        zIndex={6}
-      />
+      {/* --- Act 1: Intro Still (0-285 f) + 01-red.mp4 Verse 1 RED (285-525 f) --- */}
+      <Sequence from={0} durationInFrames={S.verse1Red + CROSS_FADE}>
+        <ClipSegment
+          fallbackImgSrc="scenes/01-intro-red.jpg"
+          durationInFrames={S.verse1Red + CROSS_FADE}
+          fadeOutFrames={CROSS_FADE}
+          zIndex={1}
+        />
+      </Sequence>
+      <Sequence from={S.verse1Red - 9} durationInFrames={S.verse2Orange - S.verse1Red + 27}>
+        <ClipSegment
+          clipKey="red"
+          videoSrc="videos/01-red.mp4"
+          fallbackImgSrc="scenes/01-intro-red.jpg"
+          durationInFrames={S.verse2Orange - S.verse1Red + 27}
+          playbackRate={1.0}
+          fadeInFrames={CROSS_FADE}
+          fadeOutFrames={CROSS_FADE}
+          zIndex={2}
+        />
+      </Sequence>
+
+      {/* --- Act 2: 02-orange.mp4 (Verse 2 ORANGE + Chorus 1: 525-1200 f, 22.5 s) --- */}
+      <Sequence from={S.verse2Orange - 9} durationInFrames={354}>
+        <ClipSegment
+          clipKey="orange"
+          videoSrc="videos/02-orange.mp4"
+          fallbackImgSrc="scenes/02-orange-chorus1.jpg"
+          durationInFrames={354}
+          playbackRate={0.85}
+          fadeInFrames={CROSS_FADE}
+          fadeOutFrames={CROSS_FADE}
+          zIndex={3}
+        />
+      </Sequence>
+      <Sequence from={852} durationInFrames={S.verse3Yellow - 852 + CROSS_FADE}>
+        <ClipSegment
+          clipKey="orange"
+          videoSrc="videos/02-orange.mp4"
+          fallbackImgSrc="scenes/02-orange-chorus1.jpg"
+          durationInFrames={S.verse3Yellow - 852 + CROSS_FADE}
+          playbackRate={0.82}
+          fadeInFrames={CROSS_FADE}
+          fadeOutFrames={CROSS_FADE}
+          zIndex={4}
+        />
+      </Sequence>
+
+      {/* --- Act 3: 03-yellow-green.mp4 (Yellow + Green + Chorus 2: 1200-2145 f, 31.5 s) --- */}
+      {/* 3a: Verse 3 YELLOW (1200-1485 f) */}
+      <Sequence from={S.verse3Yellow - 9} durationInFrames={309}>
+        <ClipSegment
+          clipKey="yellowGreen"
+          videoSrc="videos/03-yellow-green.mp4"
+          fallbackImgSrc="scenes/03-yellow-green-chorus2.jpg"
+          durationInFrames={309}
+          playbackRate={0.97}
+          fadeInFrames={CROSS_FADE}
+          fadeOutFrames={CROSS_FADE}
+          zIndex={5}
+        />
+      </Sequence>
+      {/* 3b: Verse 4 GREEN (1485-1725 f — fresh start so Fern leaps in on beat!) */}
+      <Sequence from={S.verse4Green - 9} durationInFrames={267}>
+        <ClipSegment
+          clipKey="yellowGreen"
+          videoSrc="videos/03-yellow-green.mp4"
+          fallbackImgSrc="scenes/03-yellow-green-chorus2.jpg"
+          durationInFrames={267}
+          playbackRate={1.0}
+          fadeInFrames={CROSS_FADE}
+          fadeOutFrames={CROSS_FADE}
+          zIndex={6}
+        />
+      </Sequence>
+      {/* 3c: Chorus 2 Dance Party (1725-2145 f — gentle rhythmic stretch) */}
+      <Sequence from={S.chorus2Start - 9} durationInFrames={S.verse5Blue - S.chorus2Start + 27}>
+        <ClipSegment
+          clipKey="yellowGreen"
+          videoSrc="videos/03-yellow-green.mp4"
+          fallbackImgSrc="scenes/03-yellow-green-chorus2.jpg"
+          durationInFrames={S.verse5Blue - S.chorus2Start + 27}
+          playbackRate={0.67}
+          fadeInFrames={CROSS_FADE}
+          fadeOutFrames={CROSS_FADE}
+          zIndex={7}
+        />
+      </Sequence>
+
+      {/* --- Act 4: 04-blue.mp4 (Verse 5 BLUE: 2145-2385 f, clean 8.0 s trim) --- */}
+      <Sequence from={S.verse5Blue - 9} durationInFrames={S.verse6Indigo - S.verse5Blue + 27}>
+        <ClipSegment
+          clipKey="blue"
+          videoSrc="videos/04-blue.mp4"
+          fallbackImgSrc="scenes/04-blue.jpg"
+          durationInFrames={S.verse6Indigo - S.verse5Blue + 27}
+          playbackRate={1.0}
+          fadeInFrames={CROSS_FADE}
+          fadeOutFrames={CROSS_FADE}
+          zIndex={8}
+        />
+      </Sequence>
+
+      {/* --- Act 5: 05-indigo.mp4 (Verse 6 INDIGO: 2385-2685 f, exact 10.0 s 1:1) --- */}
+      <Sequence from={S.verse6Indigo - 9} durationInFrames={S.verse7Violet - S.verse6Indigo + 27}>
+        <ClipSegment
+          clipKey="indigo"
+          videoSrc="videos/05-indigo.mp4"
+          fallbackImgSrc="scenes/05-indigo.jpg"
+          durationInFrames={S.verse7Violet - S.verse6Indigo + 27}
+          playbackRate={0.92}
+          fadeInFrames={CROSS_FADE}
+          fadeOutFrames={CROSS_FADE}
+          zIndex={9}
+        />
+      </Sequence>
+
+      {/* --- Act 6: 06-violet-finale.mp4 (Verse 7 VIOLET & Grand Finale: 2685-3253 f, 18.9 s) --- */}
+      <Sequence from={S.verse7Violet - 9} durationInFrames={309}>
+        <ClipSegment
+          clipKey="violetFinale"
+          videoSrc="videos/06-violet-finale.mp4"
+          fallbackImgSrc="scenes/06-violet-finale.jpg"
+          durationInFrames={309}
+          playbackRate={0.97}
+          fadeInFrames={CROSS_FADE}
+          fadeOutFrames={CROSS_FADE}
+          zIndex={10}
+        />
+      </Sequence>
+      <Sequence from={2967} durationInFrames={S.songEnd - 2967}>
+        <ClipSegment
+          clipKey="violetFinale"
+          videoSrc="videos/06-violet-finale.mp4"
+          fallbackImgSrc="scenes/06-violet-finale.jpg"
+          durationInFrames={S.songEnd - 2967}
+          playbackRate={1.0}
+          fadeInFrames={CROSS_FADE}
+          fadeOutFrames={0}
+          zIndex={11}
+        />
+      </Sequence>
 
       {/* --- Warm Studio Light-Leak Bloom (Choruses & Finale) --- */}
       {lightLeakStrength > 0.01 && (
@@ -454,7 +430,7 @@ export const RainbowFull105s: React.FC = () => {
           inset: 0,
           pointerEvents: "none",
           zIndex: 21,
-          opacity: 0.065,
+          opacity: 0.045,
           mixBlendMode: "overlay",
         }}
         aria-hidden
@@ -477,7 +453,7 @@ export const RainbowFull105s: React.FC = () => {
           pointerEvents: "none",
           zIndex: 22,
           background:
-            "radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 56%, rgba(24,14,8,0.42) 100%)",
+            "radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 58%, rgba(24,14,8,0.36) 100%)",
         }}
       />
 
@@ -599,7 +575,7 @@ export const RainbowFull105s: React.FC = () => {
         accentLight={accentLight}
       />
 
-      {/* --- Gentle Closing Fade --- */}
+      {/* --- Gentle Closing Fade on "Bye-bye!" --- */}
       {endFadeOut > 0.005 && (
         <AbsoluteFill
           style={{
